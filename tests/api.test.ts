@@ -8,8 +8,6 @@ import { bytesToHex } from '@stacks/common';
 const dev = new SbtcApiClientDevenv();
 const tnet = new SbtcApiClientTestnet();
 
-// enableFetchLogging();
-
 createFetchMock(vi).enableMocks();
 
 test('script', async () => {

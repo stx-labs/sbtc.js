@@ -2,7 +2,6 @@ import * as btc from '@scure/btc-signer';
 import { bytesToHex, hexToBytes, isInstance } from '@stacks/common';
 import { describe, expect, test, vi } from 'vitest';
 import createFetchMock from 'vitest-fetch-mock';
-import { enableFetchLogging } from '@stacks/internal';
 import {
   DEFAULT_UTXO_TO_SPENDABLE,
   REGTEST,
@@ -19,8 +18,6 @@ import { WALLET_00, getBitcoinAccount, getStacksAccount } from './helpers/wallet
 import { hex } from '@scure/base';
 import * as P from 'micro-packed';
 import { STACKS_TESTNET } from '@stacks/network';
-
-// enableFetchLogging(); // enable if you want to record requests to network.txt file
 
 // set globalThis.fetch and globalThis.fetchMock to mocked version
 createFetchMock(vi).enableMocks();
