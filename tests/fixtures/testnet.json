@@ -1,0 +1,30 @@
+{
+  "/api/proxy/address/bcrt1q3tj2fr9scwmcw3rq5m6jslva65f2rqjxfrjz47": {
+    "status": 200,
+    "body": "{\"address\":\"bcrt1q3tj2fr9scwmcw3rq5m6jslva65f2rqjxfrjz47\",\"chain_stats\":{\"funded_txo_count\":0,\"funded_txo_sum\":0,\"spent_txo_count\":0,\"spent_txo_sum\":0,\"tx_count\":0},\"mempool_stats\":{\"funded_txo_count\":0,\"funded_txo_sum\":0,\"spent_txo_count\":0,\"spent_txo_sum\":0,\"tx_count\":0},\"electrum\":true}"
+  },
+  "/api/proxy/address/bcrt1q3tj2fr9scwmcw3rq5m6jslva65f2rqjxfrjz47/utxo": {
+    "status": 200,
+    "body": "[]"
+  },
+  "/api/proxy/address/n2Zv3JcAXY5GyRnH5iej9v1f9XsBpXmNTp/utxo": {
+    "status": 400,
+    "body": "{\"error\":\"Invalid address\"}"
+  },
+  "/api/proxy/tx/bc86107885f01c7e61317a26b494d3498488ad68e4bf0395a8f237f2e4680f35/hex": {
+    "status": 200,
+    "body": "0200000001e588ceb46fa2f31361c6c57886a4bd2c84eb9613b9c9205347bfd272163fa90b010000006a4730440220456f1c39492c6ddb7f6f20a13d2d2ffc30ee86b2a3b5df48eb13477fa8993dc702204e51fff8d6dd427dfb4348cd120b87d7ce0097e8b81b18c61437ee00509790e301210254ec0be893c64ca843baaaac650f7a278c5078f2f115d7d8a751f176f4460eb5ffffffff0210270000000000001976a914e6ea01ee8d3204220a09356b8b0e0d4f72ed5e7f88ac20651d30000000001976a9145f111ba7d289989af165d4d1f75863a61268c30788ac00000000"
+  },
+  "/api/proxy/v1/fees/recommended": {
+    "status": 404,
+    "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error</title>\n</head>\n<body>\n<pre>Cannot GET /api/v1/v1/fees/recommended</pre>\n</body>\n</html>\n"
+  },
+  "/deposit/a9a451fa6b0a5c387c997e4a229f1625574b56560559cd75d3c89a0c2ee302ac/0": {
+    "status": 404,
+    "body": "{\"message\":\"Resource not found\"}"
+  },
+  "/v2/contracts/call-read/SNGWPN3XDAQE673MXYXF81016M50NHF5X5PWWM70/sbtc-registry/get-current-aggregate-pubkey": {
+    "status": 200,
+    "body": "{\"okay\":false,\"cause\":\"RuntimeCheck(NoSuchContract(\\\"SNGWPN3XDAQE673MXYXF81016M50NHF5X5PWWM70.sbtc-registry\\\"))\"}"
+  }
+}
