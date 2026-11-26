@@ -265,7 +265,7 @@ export async function switchUtxoToSpendable(
   const spendScript = btc.OutScript.decode(outputToSpend.script);
 
   try {
-    const fn = utxoToSpendable[spendScript.type];
+    const fn = utxoToSpendable[spendScript.type as keyof SpendableByScriptTypes];
     if (!fn) throw new Error(`Unsupported script type: ${spendScript.type}`);
 
     return await fn({
