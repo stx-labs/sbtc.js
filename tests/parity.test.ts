@@ -1,11 +1,28 @@
 import * as btc from '@scure/btc-signer';
 import { pubECDSA, pubSchnorr, sha256x2 } from '@scure/btc-signer/utils.js';
 import { bytesToHex } from '@stacks/common';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { runInThisContext } from 'node:vm';
 import * as published from 'sbtc-0.3.2';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import * as current from '../src';
+import * as source from '../src';
 
-type Sbtc = typeof current;
+type Sbtc = typeof source;
+
+const require = createRequire(import.meta.url);
+const dist: Record<string, () => Promise<Sbtc> | Sbtc> = {
+  esm: () => import(/* @vite-ignore */ new URL('../dist/index.mjs', import.meta.url).href),
+  cjs: () => require('../dist/index.cjs'),
+  umd: () => {
+    const url = new URL('../dist/umd/index.js', import.meta.url);
+    runInThisContext(readFileSync(url, 'utf8'), { filename: url.pathname });
+    return (globalThis as typeof globalThis & { StacksSbtc: Sbtc }).StacksSbtc;
+  },
+};
+const target = process.env.SBTC_DIST;
+if (target && !(target in dist)) throw new Error(`Unknown SBTC_DIST: ${target}`);
+const current = target ? await dist[target]() : source;
 
 const settle = async (fn: () => unknown) => {
   try {
