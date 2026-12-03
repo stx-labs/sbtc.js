@@ -53,6 +53,7 @@ const publicKey = pubECDSA(privateKey);
 const ADDRESS = btc.p2wpkh(publicKey, current.REGTEST).address!;
 const MAINNET_ADDRESS = btc.p2wpkh(publicKey).address!;
 const P2TR = btc.p2tr(pubSchnorr(privateKey), undefined, current.REGTEST).address!;
+const P2A = 'bcrt1pfeesnyr2tx';
 const P2SH = btc.p2sh(btc.p2wpkh(publicKey, current.REGTEST), current.REGTEST).address!;
 
 function fund(value: number, fill: number, address = ADDRESS) {
@@ -206,6 +207,7 @@ test.each([
   ['reclaim key too long', { reclaimPublicKey: '02' + RECLAIM }],
   ['fee one sat above amount', { amountSats: 377 }],
   ['bad stacks address', { stacksAddress: 'nope' }],
+  ['pay-to-anchor address', { bitcoinAddress: P2A }],
   ['contract name too long', { stacksAddress: `${STACKS[1]}.${'a'.repeat(41)}` }],
 ])('reclaim tx error: %s', (_, override) =>
   both(s => bytesToHex(reclaim(s, override).toPSBT()), 'error')
@@ -251,6 +253,7 @@ test.each([
   ['change above dust is kept', [fund(50_258, 1)], { feeRate: 1 }, 'ok'],
   ['exact funds', [fund(50_121, 1)], { feeRate: 1 }, 'ok'],
   ['one sat short', [fund(50_120, 1)], { feeRate: 1 }, 'error'],
+  ['pay-to-anchor change', [fund(90_000, 1)], { bitcoinChangeAddress: P2A }, 'error'],
   ['unsupported utxo script', [fund(90_000, 1, P2TR)], {}, 'error'],
   [
     'p2sh-p2wpkh utxo',

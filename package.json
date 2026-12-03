@@ -14,22 +14,18 @@
     "test:dist": "SBTC_DIST=esm vitest run tests/parity.test.ts && SBTC_DIST=cjs vitest run tests/parity.test.ts && SBTC_DIST=umd vitest run tests/parity.test.ts"
   },
   "dependencies": {
-    "@btc-helpers/rpc": "^2.0.0",
-    "@noble/secp256k1": "^2.1.0",
-    "@scure/base": "^1.1.9",
-    "@scure/btc-signer": "^1.4.0",
+    "@scure/btc-signer": "~2.4.1",
     "@stacks/common": "^7.0.2",
-    "@stacks/encryption": "^7.0.2",
     "@stacks/network": "^7.0.2",
     "@stacks/transactions": "^7.0.2",
     "c32check": "^2.0.0",
-    "micro-packed": "^0.7.3"
+    "micro-packed": "~0.11.1"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
     "sbtc-0.3.2": "npm:sbtc@0.3.2",
     "tsdown": "^0.23.7",
-    "typescript": "^5.9.3",
+    "typescript": "^6.0.3",
     "vite": "^8.3.8",
     "vitest": "^5.1.1"
   },
@@ -51,6 +47,9 @@
       }
     },
     "./package.json": "./package.json"
+  },
+  "engines": {
+    "node": ">=20.19.0"
   },
   "files": [
     "dist",

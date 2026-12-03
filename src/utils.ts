@@ -3,7 +3,7 @@ import {
   TransactionInput,
   TransactionInputUpdate,
   TransactionOutput,
-} from '@scure/btc-signer/psbt';
+} from '@scure/btc-signer/psbt.js';
 import { hexToBytes, intToHex, utf8ToBytes } from '@stacks/common';
 import { c32addressDecode } from 'c32check';
 import * as P from 'micro-packed';
@@ -118,7 +118,7 @@ interface UtxoToSpendableOpts {
   txHex: string;
   utxo: UtxoWithTx;
   output: TransactionOutput;
-  spendScript: ReturnType<typeof btc.OutScript.decode>;
+  spendScript: Parameters<typeof btc.OutScript.encode>[0];
 }
 
 export function wpkhUtxoToSpendable(opts: UtxoToSpendableOpts) {
