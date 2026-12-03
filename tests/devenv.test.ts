@@ -24,10 +24,14 @@ const recipient = 'STGSJA8EMYDBAJDX6Z4ED8CWW071B6NB97SRAM1E';
 async function cli(...args: string[]) {
   const { body } = await record(`demo-cli ${args.join(' ')}`, async () => {
     // demo-cli prints the signed tx before broadcasting it; its fixed 153 sat fee can fail the broadcast.
-    const { stdout, stderr, error } = spawnSync('cargo', ['run', '-q', '-p', 'signer', '--bin', 'demo-cli', ...args], {
-      cwd: '../sbtc-core',
-      encoding: 'utf8',
-    });
+    const { stdout, stderr, error } = spawnSync(
+      'cargo',
+      ['run', '-q', '-p', 'signer', '--bin', 'demo-cli', ...args],
+      {
+        cwd: '../sbtc-core',
+        encoding: 'utf8',
+      }
+    );
     if (error || !stdout) throw error ?? new Error(stderr);
     return { status: 0, body: stdout };
   });
@@ -84,11 +88,21 @@ describe('devenv', { timeout: RECORD ? 900_000 : 5_000 }, () => {
     const info = await cli('info');
 
     expect(await dev.fetchSignersPublicKey()).toBe(info('Signers xonly pubkey'));
-    expect(await dev.fetchSignersAddress()).toBe(info('Signers regtest bitcoin address \\(for donation\\)'));
+    expect(await dev.fetchSignersAddress()).toBe(
+      info('Signers regtest bitcoin address \\(for donation\\)')
+    );
   });
 
   test('deposit and reclaim scripts match demo-cli deposit', async () => {
-    const out = await cli('deposit', '--amount', '42000', '--max-fee', '20000', '--lock-time', '50');
+    const out = await cli(
+      'deposit',
+      '--amount',
+      '42000',
+      '--max-fee',
+      '20000',
+      '--lock-time',
+      '50'
+    );
 
     const deposit = buildSbtcDepositAddress({
       network: REGTEST,
@@ -114,42 +128,45 @@ describe('devenv', { timeout: RECORD ? 900_000 : 5_000 }, () => {
     ).toEqual(Cl.ok(Cl.stringAscii('sBTC')));
   });
 
-  test.each([recipient, `${recipient}.sbtc-deposit-test`])('deposit to %s mints sBTC', async stacksAddress => {
-    phase(`deposit ${stacksAddress}`);
-    const before = await sbtcBalance(stacksAddress);
-    const utxos = await fund(200_000);
-    expect(await dev.fetchBalance(wallet)).toBeGreaterThanOrEqual(200_000);
-    const { transaction, depositScript, reclaimScript } = await sbtcDepositHelper({
-      network: REGTEST,
-      amountSats: 100_000,
-      stacksAddress,
-      signersPublicKey: await dev.fetchSignersPublicKey(),
-      reclaimPublicKey: publicKey,
-      maxSignerFee: 20_000,
-      bitcoinChangeAddress: wallet,
-      feeRate: 1,
-      utxos,
-    });
-    transaction.sign(key);
-    transaction.finalize();
+  test.each([recipient, `${recipient}.sbtc-deposit-test`])(
+    'deposit to %s mints sBTC',
+    async stacksAddress => {
+      phase(`deposit ${stacksAddress}`);
+      const before = await sbtcBalance(stacksAddress);
+      const utxos = await fund(200_000);
+      expect(await dev.fetchBalance(wallet)).toBeGreaterThanOrEqual(200_000);
+      const { transaction, depositScript, reclaimScript } = await sbtcDepositHelper({
+        network: REGTEST,
+        amountSats: 100_000,
+        stacksAddress,
+        signersPublicKey: await dev.fetchSignersPublicKey(),
+        reclaimPublicKey: publicKey,
+        maxSignerFee: 20_000,
+        bitcoinChangeAddress: wallet,
+        feeRate: 1,
+        utxos,
+      });
+      transaction.sign(key);
+      transaction.finalize();
 
-    expect(await dev.broadcastTx(transaction)).toBe(transaction.id);
+      expect(await dev.broadcastTx(transaction)).toBe(transaction.id);
 
-    expect(await dev.notifySbtc({ transaction, depositScript, reclaimScript })).toMatchObject({
-      bitcoinTxid: transaction.id,
-      bitcoinTxOutputIndex: 0,
-      status: 'pending',
-      depositScript,
-      reclaimScript,
-    });
+      expect(await dev.notifySbtc({ transaction, depositScript, reclaimScript })).toMatchObject({
+        bitcoinTxid: transaction.id,
+        bitcoinTxOutputIndex: 0,
+        status: 'pending',
+        depositScript,
+        reclaimScript,
+      });
 
-    await until(
-      () => dev.fetchDeposit(transaction.id),
-      deposit => deposit.status === 'confirmed'
-    );
-    phase(`deposit ${stacksAddress} after`);
-    expect((await sbtcBalance(stacksAddress)) - before).toBeGreaterThanOrEqual(80_000n);
-  });
+      await until(
+        () => dev.fetchDeposit(transaction.id),
+        deposit => deposit.status === 'confirmed'
+      );
+      phase(`deposit ${stacksAddress} after`);
+      expect((await sbtcBalance(stacksAddress)) - before).toBeGreaterThanOrEqual(80_000n);
+    }
+  );
 
   test('Emily rejects swapped scripts and unknown deposits', async () => {
     phase('emily');
@@ -167,9 +184,14 @@ describe('devenv', { timeout: RECORD ? 900_000 : 5_000 }, () => {
     transaction.finalize();
 
     expect(
-      await dev.notifySbtc({ transaction, depositScript: reclaimScript, reclaimScript: depositScript })
+      await dev.notifySbtc({
+        transaction,
+        depositScript: reclaimScript,
+        reclaimScript: depositScript,
+      })
     ).toEqual({
-      message: 'HTTP request failed with status code 400 Bad Request: script is invalid, it is too short',
+      message:
+        'HTTP request failed with status code 400 Bad Request: script is invalid, it is too short',
     });
     // Pins sbtc 0.3.2, which returns error responses as deposits.
     expect(await dev.fetchDeposit(transaction.id)).toEqual({ message: 'Resource not found' });

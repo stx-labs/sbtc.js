@@ -29,7 +29,8 @@ export function useFixtures(name: string) {
       'fetch',
       vi.fn(async (input: string | URL, init?: RequestInit) => {
         const url = new URL(input);
-        const rpc = typeof init?.body === 'string' && init.body.startsWith('{') ? JSON.parse(init.body) : {};
+        const rpc =
+          typeof init?.body === 'string' && init.body.startsWith('{') ? JSON.parse(init.body) : {};
         const key = rpc.method
           ? `${url.host}${url.pathname}#${rpc.method}:${JSON.stringify(rpc.params)}`
           : `${url.pathname}${url.search}`;
@@ -45,7 +46,9 @@ export function useFixtures(name: string) {
   afterAll(() => {
     vi.unstubAllGlobals();
     if (!RECORD) return;
-    const sorted = Object.fromEntries(Object.entries(fixtures).sort(([a], [b]) => (a < b ? -1 : 1)));
+    const sorted = Object.fromEntries(
+      Object.entries(fixtures).sort(([a], [b]) => (a < b ? -1 : 1))
+    );
     const json = `${JSON.stringify(sorted, null, 2)}\n`;
     if (!existsSync(file) || readFileSync(file, 'utf8') !== json) writeFileSync(file, json);
   });
