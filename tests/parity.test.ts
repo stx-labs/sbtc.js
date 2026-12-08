@@ -1,6 +1,8 @@
+import { bech32, bech32m } from '@scure/base';
 import * as btc from '@scure/btc-signer';
 import { pubECDSA, pubSchnorr, sha256x2 } from '@scure/btc-signer/utils.js';
-import { bytesToHex } from '@stacks/common';
+import { bytesToHex, hexToBytes } from '@stacks/common';
+import { Cl } from '@stacks/transactions';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { runInThisContext } from 'node:vm';
@@ -453,3 +455,494 @@ test.each([
     );
   })
 );
+
+const LOCK_TIME_BOUNDARY_CASES = [
+  0,
+  127,
+  128,
+  255,
+  256,
+  32_767,
+  32_768,
+  65_536,
+  8_388_607,
+  8_388_608,
+  2 ** 31 - 1,
+  2 ** 31,
+  2 ** 32 - 1,
+] as const;
+test.each(LOCK_TIME_BOUNDARY_CASES)('lock time boundary %i', reclaimLockTime =>
+  both(s => {
+    const tr = s.buildSbtcDepositTr({
+      network: s.REGTEST,
+      stacksAddress: STACKS[1],
+      signersPublicKey: SIGNERS,
+      maxSignerFee: s.DEFAULT_MAX_SIGNER_FEE,
+      reclaimLockTime,
+      reclaimPublicKey: bytesToHex(pubSchnorr(privateKey)),
+    });
+    const tx = reclaim(s, { reclaimLockTime });
+    const psbt = bytesToHex(tx.toPSBT());
+    tx.sign(privateKey, undefined, new Uint8Array(32));
+    tx.finalize();
+    return {
+      address: tr.trOut.address,
+      script: bytesToHex(tr.trOut.script),
+      reclaimScript: tr.reclaimScript,
+      psbt,
+      hex: tx.hex,
+    };
+  })
+);
+
+const depositTx = (s: Sbtc, override: object) =>
+  s.buildSbtcDepositTx({
+    network: s.REGTEST,
+    amountSats: 1_000,
+    stacksAddress: STACKS[1],
+    signersPublicKey: SIGNERS,
+    maxSignerFee: 80_000,
+    reclaimLockTime: 950,
+    reclaimPublicKey: RECLAIM,
+    ...override,
+  });
+
+const DEPOSIT_TX_CASES = [
+  ['max signer fee 0', { maxSignerFee: 0 }],
+  ['max signer fee 2^32', { maxSignerFee: 2 ** 32 }],
+  ['max signer fee 2^53 - 1', { maxSignerFee: Number.MAX_SAFE_INTEGER }],
+  ['max signer fee as bigint', { maxSignerFee: 2n ** 64n - 1n }],
+  ['amount 0', { amountSats: 0 }],
+  ['amount 1', { amountSats: 1 }],
+  ['amount 1 as bigint', { amountSats: 1n }],
+  ['amount of all bitcoin', { amountSats: 2_100_000_000_000_000 }],
+  ['amount 2^63 - 1', { amountSats: 2n ** 63n - 1n }],
+  [
+    'uppercase keys',
+    { signersPublicKey: SIGNERS.toUpperCase(), reclaimPublicKey: RECLAIM.toUpperCase() },
+  ],
+  // @stacks/common pads odd-length hex with a leading zero
+  ['odd-length signers key', { signersPublicKey: SIGNERS.replace('b', '0').slice(1) }],
+  ['0x keys', { signersPublicKey: '0x' + SIGNERS, reclaimPublicKey: '0x' + RECLAIM }],
+  ['mainnet multisig recipient', { stacksAddress: 'SM3VDXK3WZZSA84XXFKAFAF15NNZX32CTSG82JFQ4' }],
+  ['testnet multisig recipient', { stacksAddress: 'SNGWPN3XDAQE673MXYXF81016M50NHF5X5PWWM70' }],
+  ['contract name of 40 bytes', { stacksAddress: `${STACKS[1]}.${'a'.repeat(40)}` }],
+  ['recipient with empty contract name', { stacksAddress: `${STACKS[1]}.` }],
+  ['recipient with two dots', { stacksAddress: `${STACKS[1]}.a.b` }],
+  ['custom network', { network: { bech32: 'tb', pubKeyHash: 1, scriptHash: 2, wif: 3 } }],
+] as const;
+test.each(DEPOSIT_TX_CASES)('deposit tx: %s', (_, override) =>
+  both(s => {
+    const { transaction, address, depositScript, reclaimScript } = depositTx(s, override);
+    return { address, depositScript, reclaimScript, psbt: bytesToHex(transaction.toPSBT()) };
+  })
+);
+
+const DEPOSIT_TX_ERROR_CASES = [
+  ['signers key of 31 bytes', { signersPublicKey: SIGNERS.slice(2) }],
+  ['empty reclaim key', { reclaimPublicKey: '' }],
+  ['multi-byte contract name above 40 bytes', { stacksAddress: `${STACKS[1]}.${'é'.repeat(21)}` }],
+  ['empty recipient', { stacksAddress: '' }],
+  ['lowercase recipient', { stacksAddress: STACKS[1].toLowerCase() }],
+  ['fractional amount', { amountSats: 1.5 }],
+] as const;
+test.each(DEPOSIT_TX_ERROR_CASES)('deposit tx error: %s', (_, override) =>
+  both(s => bytesToHex(depositTx(s, override).transaction.toPSBT()), 'error')
+);
+
+const SDK_CASES = [
+  ['current', current],
+  ['published', published as unknown as Sbtc],
+] as const;
+
+const DEPOSIT_TX_THROW_CASES = [
+  ['max signer fee 2^64', { maxSignerFee: 2n ** 64n }],
+  ['negative amount', { amountSats: -1 }],
+  ['amount 2^63', { amountSats: 2n ** 63n }],
+  ['network without bech32', { network: {} }],
+] as const;
+const DEPOSIT_TX_THROW_SDK_CASES = DEPOSIT_TX_THROW_CASES.flatMap(([name, override]) =>
+  SDK_CASES.map(([implementation, s]) => [name, implementation, s, override] as const)
+);
+test.each(DEPOSIT_TX_THROW_SDK_CASES)(
+  'deposit tx throws: %s (%s)',
+  (_, _implementation, s, override) =>
+    expect(() => depositTx(s, override).transaction.toPSBT()).toThrow()
+);
+
+const destinations = (network: Sbtc['REGTEST']) => ({
+  p2pkh: btc.p2pkh(publicKey, network).address!,
+  p2sh: btc.p2sh(btc.p2wpkh(publicKey, network), network).address!,
+  p2wpkh: btc.p2wpkh(publicKey, network).address!,
+  p2wsh: btc.p2wsh(btc.p2pkh(publicKey, network), network).address!,
+  p2tr: btc.p2tr(pubSchnorr(privateKey), undefined, network).address!,
+});
+const DESTINATION_CASES = networks.flatMap(network =>
+  Object.keys(destinations(current.REGTEST)).map(type => [network, type] as const)
+);
+
+test.each(DESTINATION_CASES)('signed reclaim tx on %s to %s', (network, type) =>
+  both(s => {
+    const bitcoinAddress = destinations(s[network])[type as 'p2tr'];
+    const tx = reclaim(s, { network: s[network], bitcoinAddress, amountSats: 546n, feeRate: 1 });
+    tx.sign(privateKey, undefined, new Uint8Array(32));
+    tx.finalize();
+    return { hex: tx.hex, id: tx.id, vsize: tx.vsize, weight: tx.weight, fee: tx.fee };
+  })
+);
+
+test.each(DESTINATION_CASES)('sbtcDepositHelper on %s with %s change', (network, type) =>
+  both(async s => {
+    const bitcoinChangeAddress = destinations(s[network])[type as 'p2tr'];
+    const { transaction } = await helper(s, [fund(90_000, 1)], {
+      network: s[network],
+      bitcoinChangeAddress,
+    });
+    const psbt = bytesToHex(transaction.toPSBT());
+    transaction.sign(privateKey);
+    transaction.finalize();
+    const { hex, id, vsize, weight, fee } = transaction;
+    return { psbt, hex, id, vsize, weight, fee };
+  })
+);
+
+const RECLAIM_TX_CASES = [
+  ['uppercase txid', { txid: TXID.toUpperCase() }],
+  ['uppercase bech32 address', { bitcoinAddress: ADDRESS.toUpperCase() }],
+  ['fee rate 0', { feeRate: 0 }],
+  ['negative fee rate', { feeRate: -1 }],
+  ['vout 2^32 - 1', { vout: 2 ** 32 - 1 }],
+  ['amount as bigint', { amountSats: 100_000n }],
+  [
+    'testnet address on regtest',
+    { bitcoinAddress: btc.p2pkh(publicKey, current.TESTNET).address! },
+  ],
+] as const;
+test.each(RECLAIM_TX_CASES)('reclaim tx: %s', (_, override) =>
+  both(s => bytesToHex(reclaim(s, override).toPSBT()))
+);
+
+const RECLAIM_TX_THROW_CASES = [
+  ['0x txid', { txid: '0x' + TXID }],
+  ['txid of 31 bytes', { txid: TXID.slice(2) }],
+  ['mixed-case bech32 address', { bitcoinAddress: 'BCRT1' + ADDRESS.slice(5) }],
+  [
+    'bech32 address with a bad checksum',
+    { bitcoinAddress: ADDRESS.slice(0, -1) + (ADDRESS.endsWith('q') ? 'p' : 'q') },
+  ],
+  [
+    'witness version 0 as bech32m',
+    { bitcoinAddress: bech32m.encode('bcrt', [0, ...bech32m.toWords(new Uint8Array(20))]) },
+  ],
+  [
+    'witness version 1 as bech32',
+    { bitcoinAddress: bech32.encode('bcrt', [1, ...bech32.toWords(new Uint8Array(32).fill(2))]) },
+  ],
+  [
+    'witness version 2',
+    { bitcoinAddress: bech32m.encode('bcrt', [2, ...bech32m.toWords(new Uint8Array(32).fill(2))]) },
+  ],
+  [
+    'p2tr address with an x coordinate off the curve',
+    {
+      bitcoinAddress: bech32m.encode('bcrt', [
+        1,
+        ...bech32m.toWords(new Uint8Array(32).fill(0xff)),
+      ]),
+    },
+  ],
+  ['empty address', { bitcoinAddress: '' }],
+  ['fee rate NaN', { feeRate: NaN }],
+  ['fractional vout', { vout: 0.5 }],
+  ['vout 2^32', { vout: 2 ** 32 }],
+  ['fractional amount', { amountSats: 1000.5 }],
+] as const;
+const RECLAIM_TX_THROW_SDK_CASES = RECLAIM_TX_THROW_CASES.flatMap(([name, override]) =>
+  SDK_CASES.map(([implementation, s]) => [name, implementation, s, override] as const)
+);
+test.each(RECLAIM_TX_THROW_SDK_CASES)(
+  'reclaim tx throws: %s (%s)',
+  (_, _implementation, s, override) => expect(() => reclaim(s, override)).toThrow()
+);
+
+test.each(SDK_CASES)('unsigned reclaim tx does not finalize (%s)', (_, s) => {
+  const tx = reclaim(s, {});
+  expect(() => tx.finalize()).toThrow();
+});
+
+test.each(SDK_CASES)('reclaim tx rejects signing with another key (%s)', (_, s) => {
+  const tx = reclaim(s, {});
+  expect(() => tx.sign(new Uint8Array(32).fill(3))).toThrow();
+});
+
+function fundSegwit(address = ADDRESS) {
+  const tx = new btc.Transaction();
+  tx.addInput({
+    txid: new Uint8Array(32).fill(7),
+    index: 0,
+    witnessUtxo: { script: btc.p2wpkh(publicKey).script, amount: 200_000n },
+  });
+  tx.addOutputAddress(P2TR, 1_000n, current.REGTEST);
+  tx.addOutputAddress(address, 90_000n, current.REGTEST);
+  tx.sign(privateKey);
+  tx.finalize();
+  return { txid: tx.id, vout: 1, value: 90_000, tx: tx.hex };
+}
+const P2SH_P2PKH = btc.p2sh(btc.p2pkh(publicKey), current.REGTEST).address!;
+const sh = { paymentPublicKey: bytesToHex(publicKey) };
+const many = (n: number, value: number) => Array.from({ length: n }, (_, i) => fund(value, i + 1));
+
+const DEPOSIT_HELPER_CASES = [
+  ['segwit funding tx, second output', [fundSegwit()], {}, 'ok'],
+  ['segwit funding tx, p2sh-p2wpkh', [fundSegwit(P2SH)], sh, 'ok'],
+  ['segwit funding tx, p2sh-p2pkh', [fundSegwit(P2SH_P2PKH)], sh, 'ok'],
+  [
+    'uppercase funding tx hex',
+    [{ ...fund(90_000, 1), tx: fund(90_000, 1).tx.toUpperCase() }],
+    {},
+    'ok',
+  ],
+  [
+    'uppercase utxo txid',
+    [{ ...fund(90_000, 1), txid: fund(90_000, 1).txid.toUpperCase() }],
+    {},
+    'ok',
+  ],
+  ['40 equal utxos, all needed', many(40, 1_350), { feeRate: 1 }, 'ok'],
+  ['40 equal utxos, first ones taken', many(40, 30_000), {}, 'ok'],
+  ['ascending utxos', [fund(10_000, 1), fund(20_000, 2), fund(40_000, 3)], {}, 'ok'],
+  ['descending utxos', [fund(40_000, 3), fund(20_000, 2), fund(10_000, 1)], {}, 'ok'],
+  [
+    'unspendable utxo between spendable ones',
+    [fund(30_000, 1), fund(90_000, 2, P2TR), fund(30_000, 3)],
+    {},
+    'ok',
+  ],
+  [
+    'mixed p2wpkh and p2sh utxos',
+    [fund(30_000, 1), fund(30_000, 2, P2SH), fund(30_000, 3, P2SH_P2PKH)],
+    sh,
+    'ok',
+  ],
+  ['fee rate 0', [fund(50_000, 1)], { feeRate: 0 }, 'ok'],
+  ['fee rate 1000', [fund(900_000, 1)], { feeRate: 1_000 }, 'ok'],
+  ['amount 0', [fund(90_000, 1)], { amountSats: 0 }, 'ok'],
+  ['amount 1', [fund(90_000, 1)], { amountSats: 1 }, 'ok'],
+  ['amount as bigint', [fund(90_000, 1)], { amountSats: 50_000n }, 'ok'],
+  [
+    'max signer fee and lock time',
+    [fund(90_000, 1)],
+    { maxSignerFee: 1, reclaimLockTime: 144 },
+    'ok',
+  ],
+  ['utxo value below the real output', [{ ...fund(90_000, 1), value: 60_000 }], {}, 'ok'],
+  ['no utxos', [], {}, 'error'],
+  ['legacy builder accepts duplicate outpoints', [fund(30_000, 1), fund(30_000, 1)], {}, 'ok'],
+  ['utxo vout out of range', [{ ...fund(90_000, 1), vout: 1 }], {}, 'error'],
+  [
+    'legacy builder accepts mismatched funding txid',
+    [{ ...fund(90_000, 1, P2SH_P2PKH), txid: TXID }],
+    sh,
+    'ok',
+  ],
+  ['funding tx is not hex', [{ ...fund(90_000, 1), tx: 'zz' }], {}, 'error'],
+  [
+    'x-only payment key',
+    [fund(90_000, 1, P2SH)],
+    { paymentPublicKey: bytesToHex(pubSchnorr(privateKey)) },
+    'error',
+  ],
+  [
+    'payment key off the curve',
+    [fund(90_000, 1, P2SH)],
+    { paymentPublicKey: '02' + 'ff'.repeat(32) },
+    'error',
+  ],
+  [
+    'payment key of another wallet',
+    [fund(90_000, 1, P2SH)],
+    { paymentPublicKey: bytesToHex(pubECDSA(new Uint8Array(32).fill(3))) },
+    'error',
+  ],
+] as const;
+test.each(DEPOSIT_HELPER_CASES)('sbtcDepositHelper: %s', (name, utxos, options, outcome) => {
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+  return both(async s => {
+    vi.mocked(console.warn).mockClear();
+    const { transaction } = await helper(s, [...utxos] as ReturnType<typeof fund>[], options);
+    if (name === '40 equal utxos, all needed') expect(transaction.inputsLength).toBe(40);
+    const psbt = bytesToHex(transaction.toPSBT());
+    transaction.sign(privateKey);
+    transaction.finalize();
+    const { hex, id, vsize, weight, fee } = transaction;
+    return {
+      psbt,
+      hex,
+      id,
+      vsize,
+      weight,
+      fee,
+      warnings: vi.mocked(console.warn).mock.calls.length,
+    };
+  }, outcome);
+});
+
+test.each(SDK_CASES)(
+  'sbtcDepositHelper throws: change address of another network (%s)',
+  async (_, s) => {
+    const utxos = [fund(90_000, 1)];
+    await expect(helper(s, utxos, { bitcoinChangeAddress: MAINNET_ADDRESS })).rejects.toThrow();
+  }
+);
+
+test('sbtcDepositHelper awaits a lazy funding tx and skips one that fails to load', () => {
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+  return both(s =>
+    deposit(s, [], {
+      utxos: [
+        { ...fund(90_000, 1), tx: Promise.reject(new Error('offline')) },
+        s.wrapLazyProxy(
+          { ...fund(90_000, 2), tx: undefined },
+          'tx',
+          async () => fund(90_000, 2).tx
+        ),
+      ],
+    })
+  );
+});
+
+// sbtc 0.3.2 writes the bound `sh` function into the shared default object
+test('paymentPublicKey stays on DEFAULT_UTXO_TO_SPENDABLE for later calls', () =>
+  both(async s => {
+    const previous = s.DEFAULT_UTXO_TO_SPENDABLE.sh;
+    delete s.DEFAULT_UTXO_TO_SPENDABLE.sh;
+    try {
+      await deposit(s, [fund(90_000, 1, P2SH)], sh);
+      const later = await deposit(s, [fund(90_000, 2, P2SH)]);
+      return [later, Object.keys(s.DEFAULT_UTXO_TO_SPENDABLE)];
+    } finally {
+      if (previous) s.DEFAULT_UTXO_TO_SPENDABLE.sh = previous;
+      else delete s.DEFAULT_UTXO_TO_SPENDABLE.sh;
+    }
+  }));
+
+test('helpers that the deposit helper calls, called directly', () => {
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+  return both(async s => {
+    const utxo = fund(70_000, 9);
+    const tx = btc.Transaction.fromRaw(hexToBytes(utxo.tx), { allowUnknownInputs: true });
+    const output = tx.getOutput(0);
+    const opts = {
+      tx,
+      txHex: utxo.tx,
+      utxo,
+      output,
+      spendScript: btc.OutScript.decode(output.script!),
+    };
+    const { transaction } = s.buildSbtcDepositTx({
+      network: s.REGTEST,
+      amountSats: 1_000,
+      stacksAddress: STACKS[1],
+      signersPublicKey: SIGNERS,
+      maxSignerFee: 1,
+      reclaimLockTime: 5,
+      reclaimPublicKey: RECLAIM,
+    });
+    const signed = await helper(s, [utxo]);
+    signed.transaction.sign(privateKey);
+    signed.transaction.finalize();
+    const finalInput = signed.transaction.getInput(0);
+    const scripts = [
+      btc.p2pkh(publicKey).script,
+      btc.p2sh(btc.p2wpkh(publicKey)).script,
+      btc.p2wsh(btc.p2pkh(publicKey)).script,
+      btc.p2tr(pubSchnorr(privateKey)).script,
+      btc.Script.encode(['RETURN', new Uint8Array(80)]),
+    ];
+    return {
+      wpkh: s.wpkhUtxoToSpendable(opts as never),
+      wpkhNoScript: await settle(() => s.wpkhUtxoToSpendable({ ...opts, output: {} } as never)),
+      shNoScript: await settle(() =>
+        s.shUtxoToSpendable(s.REGTEST, bytesToHex(publicKey), { ...opts, output: {} } as never)
+      ),
+      voutOutOfRange:
+        'error' in
+        (await settle(() =>
+          s.switchUtxoToSpendable({ ...utxo, vout: 1 }, s.DEFAULT_UTXO_TO_SPENDABLE)
+        )),
+      noHandler: await settle(() => s.switchUtxoToSpendable(utxo, {})),
+      payment: await s.paymentInfo({
+        tx: transaction,
+        feeRate: 2,
+        utxos: [utxo],
+        utxoToSpendable: { wpkh: s.wpkhUtxoToSpendable },
+      }),
+      inputBytes: s.inputBytes(finalInput),
+      txBytes: s.txBytes(
+        [finalInput, finalInput],
+        scripts.map(script => ({ script, amount: 1n }))
+      ),
+      outputBytes: scripts.map(script => s.outputBytes({ script, amount: 1n })),
+      // Omit `vsize` to exercise @scure/btc-signer's size fallback.
+      selectByInputBytes: await s.utxoSelect({
+        feeRate: 1.5,
+        utxos: [utxo],
+        utxoToSpendables: { wpkh: () => ({ input: finalInput }) },
+        outputs: [{ script: scripts[0], amount: 1_000n }],
+      }),
+      selectWithoutAmount:
+        'error' in
+        (await settle(() =>
+          s.utxoSelect({
+            feeRate: 1,
+            utxos: [utxo],
+            utxoToSpendables: s.DEFAULT_UTXO_TO_SPENDABLE,
+            outputs: [{ script: scripts[0] }],
+          })
+        )),
+      sleep: await s.sleep(0),
+    };
+  });
+});
+
+const API_CLIENT_NAMES = ['SbtcApiClient', 'SbtcApiClientMainnet', 'SbtcApiClientTestnet'] as const;
+test.each(API_CLIENT_NAMES)('%s requests', async name => {
+  const run = async (s: Sbtc) => {
+    const calls: unknown[] = [];
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      calls.push([url, init?.method, init?.headers && { ...init.headers }, init?.body]);
+      if (url.includes('/v2/contracts/call-read/'))
+        return Response.json({ okay: true, result: '0x0200000021' + '02' + SIGNERS });
+      return Response.json({
+        fastestFee: 3,
+        chain_stats: { funded_txo_sum: 9, spent_txo_sum: 4 },
+      });
+    });
+    const client = new s[name]({
+      sbtcContract: 'SP000000000000000000002Q6VF78',
+      btcApiUrl: 'http://btc',
+      stxApiUrl: 'http://stx',
+      sbtcApiUrl: 'http://sbtc',
+      ...(name === 'SbtcApiClient' ? {} : { stxApiUrl: undefined, btcApiUrl: undefined }),
+    } as never);
+    const defaults = name === 'SbtcApiClient' ? client : new s[name](undefined as never);
+    const results = [
+      client.config,
+      await client.fetchCallReadOnly({
+        contractAddress: CONTRACT,
+        functionName: 'get-thing?',
+        args: [Cl.uint(1), Cl.principal(STACKS[1])],
+        sender: STACKS[0],
+      }),
+      await client.fetchSignersPublicKey(STACKS[0]),
+      await client.fetchSignersAddress(),
+      await defaults.fetchFeeRate('high'),
+      await defaults.fetchBalance(MAINNET_ADDRESS),
+      await defaults.fetchSbtcBalance(CONTRACT),
+      await defaults.fetchDeposit({ txid: TXID, vout: 7 }),
+      await defaults.fetchDeposit({ txid: TXID } as never),
+    ];
+    return { calls, results };
+  };
+  expect(await run(current)).toStrictEqual(await run(published as unknown as Sbtc));
+});
