@@ -944,5 +944,26 @@ test.each(API_CLIENT_NAMES)('%s requests', async name => {
     ];
     return { calls, results };
   };
-  expect(await run(current)).toStrictEqual(await run(published as unknown as Sbtc));
+  const actual = await run(current);
+  const expected = await run(published as unknown as Sbtc);
+  // These network corrections intentionally differ from sbtc 0.3.2.
+  if (name === 'SbtcApiClientMainnet') {
+    expect(expected.results[3]).toBe(btc.p2tr(SIGNERS, undefined, current.REGTEST).address);
+    expected.results[3] = btc.p2tr(SIGNERS, undefined, current.MAINNET).address;
+  }
+  if (name === 'SbtcApiClientTestnet') {
+    expect(expected.calls[3]).toStrictEqual([
+      'https://beta.sbtc-mempool.tech/api/proxy/v1/fees/recommended',
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expected.calls[3] = [
+      'https://beta.sbtc-mempool.tech/api/proxy/fees/recommended',
+      undefined,
+      undefined,
+      undefined,
+    ];
+  }
+  expect(actual).toStrictEqual(expected);
 });

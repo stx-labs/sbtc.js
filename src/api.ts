@@ -9,9 +9,11 @@ import {
   UIntCV,
   fetchCallReadOnlyFunction,
 } from '@stacks/transactions';
-import { REGTEST } from './constants';
+import { MAINNET, REGTEST } from './constants';
 import { wrapLazyProxy } from './utils';
 import { hexToBytes } from '@stacks/common';
+
+const TESTNET_BTC_API_URL = 'https://beta.sbtc-mempool.tech/api/proxy';
 
 /** todo */
 // https://blockstream.info/api/address/1KFHE7w8BhaENAswwryaoccDb6qcT6DbYY/utxo
@@ -101,7 +103,9 @@ export class SbtcApiClient {
   }
 
   async fetchFeeRates(): Promise<MempoolFeeEstimates> {
-    return fetch(`${this.config.btcApiUrl}/v1/fees/recommended`).then(res => res.json());
+    // The testnet proxy already prefixes upstream requests with /api/v1.
+    const path = this.config.btcApiUrl === TESTNET_BTC_API_URL ? 'fees' : 'v1/fees';
+    return fetch(`${this.config.btcApiUrl}/${path}/recommended`).then(res => res.json());
   }
 
   async fetchFeeRate(target: 'low' | 'medium' | 'high'): Promise<number> {
@@ -260,6 +264,12 @@ export class SbtcApiClientMainnet extends SbtcApiClient {
       )
     );
   }
+
+  // If more client methods need the Bitcoin network, move it into config.
+  override async fetchSignersAddress(contractAddress?: string): Promise<string> {
+    const pub = await this.fetchSignersPublicKey(contractAddress ?? this.config.sbtcContract);
+    return btc.p2tr(pub, undefined, MAINNET).address!;
+  }
 }
 
 export class SbtcApiClientTestnet extends SbtcApiClient {
@@ -267,7 +277,7 @@ export class SbtcApiClientTestnet extends SbtcApiClient {
     super(
       Object.assign(
         {
-          btcApiUrl: 'https://beta.sbtc-mempool.tech/api/proxy',
+          btcApiUrl: TESTNET_BTC_API_URL,
           stxApiUrl: 'https://api.testnet.hiro.so',
           sbtcApiUrl: 'https://beta.sbtc-emily.com',
           /** ⚠︎ Attention: This contract address might still change over the course of the sBTC contract on Testnet */

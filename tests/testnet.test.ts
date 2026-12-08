@@ -1,5 +1,6 @@
 import * as btc from '@scure/btc-signer';
 import { hexToBytes } from '@stacks/common';
+import { SbtcApiClientTestnet as LegacySbtcApiClientTestnet } from 'sbtc-0.3.2';
 import { expect, test } from 'vitest';
 import { SbtcApiClientTestnet } from '../src';
 import { useFixtures } from './helpers/fixtures';
@@ -33,9 +34,9 @@ test('fetchUtxos throws on the proxy error for a base58 address', async () => {
   );
 });
 
-test('fetchFeeRate throws on the 404 page of the proxy', async () => {
-  // Pins sbtc 0.3.2, which appends `/v1` to a proxy that already ends in `/v1`.
-  await expect(tnet.fetchFeeRate('high')).rejects.toThrow(SyntaxError);
+test('sbtc 0.3.2 fetchFeeRate throws on the recorded 404 page of the proxy', async () => {
+  // Keep the captured legacy failure; api.test.ts verifies the corrected route without live I/O.
+  await expect(new LegacySbtcApiClientTestnet().fetchFeeRate('high')).rejects.toThrow(SyntaxError);
   expect(fetch).toHaveBeenLastCalledWith(`${proxy}/v1/fees/recommended`);
 });
 
