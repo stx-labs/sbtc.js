@@ -72,8 +72,17 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-test('same exports', () => {
-  expect(Object.keys(current).sort()).toStrictEqual(Object.keys(published).sort());
+const V2_EXPORTS = [
+  'buildSbtcDepositAddressV2',
+  'buildSbtcDepositScriptV2',
+  'buildSbtcDepositTrV2',
+  'buildSbtcDepositTxV2',
+  'buildSbtcReclaimTxV2',
+];
+test('all published exports plus exactly the named V2 additions', () => {
+  expect(Object.keys(current).sort()).toStrictEqual(
+    [...Object.keys(published), ...V2_EXPORTS].sort()
+  );
 });
 
 test('same constants', () =>
