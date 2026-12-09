@@ -2,6 +2,7 @@ import * as btc from '@scure/btc-signer';
 import { bytesToHex, hexToBytes } from '@stacks/common';
 import { Cl, ResponseOkCV, UIntCV } from '@stacks/transactions';
 import { spawnSync } from 'node:child_process';
+import * as sbtc032 from 'sbtc-0.3.2';
 import { beforeAll, describe, expect, test } from 'vitest';
 import {
   REGTEST,
@@ -198,7 +199,53 @@ describe('devenv', { timeout: RECORD ? 900_000 : 5_000 }, () => {
     );
   });
 
-  test.each([3, 16, 17, 950])('reclaim with lock time %i', async reclaimLockTime => {
+  const SBTC_032_RECLAIM_CASES = [3, 16] as const;
+  test.skipIf(RECORD).each(SBTC_032_RECLAIM_CASES)(
+    'sbtc@0.3.2 reclaim replay with lock time %i',
+    async reclaimLockTime => {
+      phase(`reclaim ${reclaimLockTime}`);
+      const deposit = {
+        network: REGTEST,
+        stacksAddress: recipient,
+        signersPublicKey: publicKey,
+        maxSignerFee: 20_000,
+        reclaimLockTime,
+        reclaimPublicKey: publicKey,
+      };
+      const { transaction } = await sbtcDepositHelper({
+        ...deposit,
+        amountSats: 50_000,
+        bitcoinChangeAddress: wallet,
+        feeRate: 1,
+        utxos: await fund(100_000),
+      });
+      transaction.sign(key);
+      transaction.finalize();
+      expect(await dev.broadcastTx(transaction)).toBe(transaction.id);
+
+      const reclaim = sbtc032.buildSbtcReclaimTx({
+        // Backwards compatibility: frozen RPC keys use sbtc@0.3.2.
+        ...deposit,
+        amountSats: 50_000,
+        bitcoinAddress: wallet,
+        txid: transaction.id,
+        feeRate: 1,
+      });
+      reclaim.sign(key, undefined, new Uint8Array(32));
+      reclaim.finalize();
+      expect(reclaim.fee).toBe(126n);
+      expect(reclaim.getOutput(0).amount).toBe(49_874n);
+
+      const [early] = await rpc('testmempoolaccept', [reclaim.hex]);
+      expect(early).toMatchObject({ allowed: false, 'reject-reason': 'non-BIP68-final' });
+      await rpc('generatetoaddress', reclaimLockTime, miner);
+      phase(`reclaim ${reclaimLockTime} after`);
+      expect(await dev.broadcastTx(reclaim as unknown as btc.Transaction)).toBe(reclaim.id);
+    }
+  );
+
+  const CURRENT_RECLAIM_CASES = [17, 950] as const;
+  test.each(CURRENT_RECLAIM_CASES)('current reclaim with lock time %i', async reclaimLockTime => {
     phase(`reclaim ${reclaimLockTime}`);
     const deposit = {
       network: REGTEST,
