@@ -2,13 +2,16 @@
   "name": "sbtc",
   "version": "0.3.2",
   "description": "Library for sBTC.",
+  "type": "module",
   "license": "MIT",
   "author": "Stacks Labs",
   "homepage": "https://github.com/stx-labs/sbtc.js#readme",
   "scripts": {
-    "prepublishOnly": "npm run test",
+    "prepublishOnly": "npm run build",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build": "tsdown",
+    "test:dist": "SBTC_DIST=esm vitest run tests/parity.test.ts && SBTC_DIST=cjs vitest run tests/parity.test.ts && SBTC_DIST=umd vitest run tests/parity.test.ts"
   },
   "dependencies": {
     "@btc-helpers/rpc": "^2.0.0",
@@ -20,21 +23,35 @@
     "@stacks/network": "^7.0.2",
     "@stacks/transactions": "^7.0.2",
     "c32check": "^2.0.0",
-    "micro-packed": "^0.6.3"
+    "micro-packed": "^0.7.3"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
     "sbtc-0.3.2": "npm:sbtc@0.3.2",
+    "tsdown": "^0.23.7",
     "typescript": "^5.9.3",
     "vite": "^8.3.8",
     "vitest": "^5.1.1"
   },
   "sideEffects": false,
-  "typings": "dist/index.d.ts",
-  "main": "dist/index.js",
-  "module": "dist/esm/index.js",
-  "umd:main": "dist/umd/index.js",
-  "unpkg": "dist/umd/index.js",
+  "types": "./dist/index.d.cts",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.mjs",
+  "umd:main": "./dist/umd/index.js",
+  "unpkg": "./dist/umd/index.js",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.mts",
+        "default": "./dist/index.mjs"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./package.json": "./package.json"
+  },
   "files": [
     "dist",
     "src"
