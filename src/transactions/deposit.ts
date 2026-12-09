@@ -1,5 +1,4 @@
 import * as btc from '@scure/btc-signer';
-import { P2TROut } from '@scure/btc-signer/payment';
 import { bytesToHex, hexToBytes } from '@stacks/common';
 import * as P from 'micro-packed';
 import { UtxoWithTx } from '../api';
@@ -121,7 +120,7 @@ export function buildSbtcDepositTr(opts: // | {
 }): {
   depositScript: string;
   reclaimScript: string;
-  trOut: P2TROut;
+  trOut: ReturnType<typeof btc.p2tr>;
 } {
   // if ('depositScript' in opts) return _buildSbtcDepositTr_Raw(opts); // disable raw mode for now, since we need additional stuff anyway
   return _buildSbtcDepositTr_Opts(opts);
