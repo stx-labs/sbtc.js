@@ -193,8 +193,9 @@ describe('devenv', { timeout: RECORD ? 900_000 : 5_000 }, () => {
       message:
         'HTTP request failed with status code 400 Bad Request: script is invalid, it is too short',
     });
-    // Pins sbtc 0.3.2, which returns error responses as deposits.
-    expect(await dev.fetchDeposit(transaction.id)).toEqual({ message: 'Resource not found' });
+    await expect(dev.fetchDeposit(transaction.id)).rejects.toThrow(
+      'Failed to fetch deposit: HTTP 404'
+    );
   });
 
   test.each([3, 16, 17, 950])('reclaim with lock time %i', async reclaimLockTime => {
