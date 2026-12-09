@@ -5,11 +5,12 @@ import {
   BufferCV,
   Cl,
   ClarityValue,
-  SomeCV,
+  ResponseOkCV,
   UIntCV,
   fetchCallReadOnlyFunction,
 } from '@stacks/transactions';
 import { MAINNET, REGTEST } from './constants';
+import { parseContractReference } from './contract-reference';
 import { wrapLazyProxy } from './utils';
 import { hexToBytes } from '@stacks/common';
 
@@ -64,6 +65,14 @@ export type SbtcApiNotifyResponse = {
 };
 
 export interface BaseClientConfig {
+  /**
+   * sBTC deployer address (`ADDRESS`) or token contract identifier
+   * (`ADDRESS.contract-name`).
+   * Balance lookups append `.sbtc-token` to a bare address and otherwise use
+   * the supplied contract name. Signer lookups ignore any supplied contract
+   * name and read `sbtc-registry` at the deployer address.
+   * Invalid or noncanonical references reject before HTTP; inputs are not normalized.
+   */
   sbtcContract: string;
 
   btcApiUrl: string;
@@ -163,9 +172,11 @@ export class SbtcApiClient {
     }).then(res => res.json())) as SbtcApiNotifyResponse;
   }
 
+  /** The override accepts a deployer address or contract identifier, like `sbtcContract`. */
   async fetchSignersPublicKey(contractAddress?: string): Promise<string> {
+    const { issuer } = parseContractReference(contractAddress ?? this.config.sbtcContract);
     const res = (await fetchCallReadOnlyFunction({
-      contractAddress: contractAddress ?? this.config.sbtcContract,
+      contractAddress: issuer,
       contractName: 'sbtc-registry',
       functionName: 'get-current-aggregate-pubkey',
       functionArgs: [],
@@ -176,11 +187,13 @@ export class SbtcApiClient {
     return res.value.slice(2);
   }
 
+  /** The override accepts a deployer address or contract identifier, like `sbtcContract`. */
   async fetchSignersAddress(contractAddress?: string): Promise<string> {
     const pub = await this.fetchSignersPublicKey(contractAddress ?? this.config.sbtcContract);
     return btc.p2tr(pub, undefined, REGTEST).address!;
   }
 
+  /** Requires a validated, qualified `issuer.contract-name` identifier. */
   async fetchCallReadOnly({
     contractAddress,
     functionName,
@@ -192,9 +205,11 @@ export class SbtcApiClient {
     args?: ClarityValue[];
     sender?: string;
   }) {
-    contractAddress = contractAddress.replace('.', '/');
+    const { issuer, contractName } = parseContractReference(contractAddress);
+    if (contractName === undefined)
+      throw new Error('Expected a qualified Stacks contract identifier');
     return await fetch(
-      `${this.config.stxApiUrl}/v2/contracts/call-read/${contractAddress}/${encodeURIComponent(
+      `${this.config.stxApiUrl}/v2/contracts/call-read/${issuer}/${contractName}/${encodeURIComponent(
         functionName
       )}`,
       {
@@ -221,11 +236,14 @@ export class SbtcApiClient {
   }
 
   async fetchSbtcBalance(stacksAddress: string) {
+    const { issuer, contractName = 'sbtc-token' } = parseContractReference(
+      this.config.sbtcContract
+    );
     const balance = (await this.fetchCallReadOnly({
-      contractAddress: this.config.sbtcContract,
+      contractAddress: `${issuer}.${contractName}`,
       functionName: 'get-balance',
       args: [Cl.address(stacksAddress)],
-    })) as SomeCV<UIntCV>;
+    })) as ResponseOkCV<UIntCV>;
 
     return balance?.value?.value ?? 0;
   }
@@ -242,9 +260,14 @@ export class SbtcApiClient {
     if (typeof param === 'string') return this.fetchDeposit({ txid: param, vout: 0 });
 
     const { txid, vout } = param;
-    return await fetch(`${this.config.sbtcApiUrl}/deposit/${txid}/${vout}`).then(
-      r => r.json() as Promise<SbtcApiNotifyResponse>
-    );
+    return await fetch(`${this.config.sbtcApiUrl}/deposit/${txid}/${vout}`).then(r => {
+      if (!r.ok) {
+        // A stalled cancellation must not delay the HTTP error.
+        void r.body?.cancel().catch(() => {});
+        throw new Error(`Failed to fetch deposit: HTTP ${r.status}`);
+      }
+      return r.json() as Promise<SbtcApiNotifyResponse>;
+    });
   }
 }
 
@@ -266,6 +289,7 @@ export class SbtcApiClientMainnet extends SbtcApiClient {
   }
 
   // If more client methods need the Bitcoin network, move it into config.
+  /** The override accepts a deployer address or contract identifier, like `sbtcContract`. */
   override async fetchSignersAddress(contractAddress?: string): Promise<string> {
     const pub = await this.fetchSignersPublicKey(contractAddress ?? this.config.sbtcContract);
     return btc.p2tr(pub, undefined, MAINNET).address!;

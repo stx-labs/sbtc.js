@@ -9,6 +9,7 @@ import {
   SbtcApiClientTestnet,
   buildSbtcDepositTx,
 } from '../src';
+import { INVALID_CONTRACT_REFERENCES } from './helpers/contract-references';
 
 const SIGNERS = '14c515722f2b61f9bc8bfbcd48422988533007602c74f3145616817f27302237';
 
@@ -21,6 +22,64 @@ function respond(body: unknown) {
       async () => new Response(typeof body === 'string' ? body : JSON.stringify(body))
     );
 }
+
+test('signer lookup rejects an extra configured contract component before fetch', async () => {
+  const fetch = respond({ okay: true, result: `0x0200000021${'02' + SIGNERS}` });
+  const client = new SbtcApiClientMainnet({
+    sbtcContract: 'ST000000000000000000002AMW42H.sbtc-token.extra',
+  });
+  await expect(client.fetchSignersPublicKey()).rejects.toThrow();
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+const INVALID_CONTRACT_LOOKUPS = INVALID_CONTRACT_REFERENCES.flatMap(reference =>
+  (
+    [
+      'signer-config',
+      'signer-override',
+      'address-config',
+      'address-override',
+      'balance',
+      'read-only',
+    ] as const
+  ).map(method => ({ reference, method }))
+);
+test.each(INVALID_CONTRACT_LOOKUPS)(
+  '$method rejects malformed reference $reference without HTTP',
+  async ({ reference, method }) => {
+    const fetch = respond({ okay: true, result: `0x0200000021${'02' + SIGNERS}` });
+    const client = new SbtcApiClientMainnet({
+      sbtcContract:
+        method.endsWith('config') || method === 'balance'
+          ? reference
+          : 'ST000000000000000000002AMW42H',
+    });
+    const config = { ...client.config };
+    const actions = {
+      'signer-config': () => client.fetchSignersPublicKey(),
+      'signer-override': () => client.fetchSignersPublicKey(reference),
+      'address-config': () => client.fetchSignersAddress(),
+      'address-override': () => client.fetchSignersAddress(reference),
+      balance: () => client.fetchSbtcBalance('ST000000000000000000002AMW42H'),
+      'read-only': () =>
+        client.fetchCallReadOnly({ contractAddress: reference, functionName: 'get-name' }),
+    };
+    await expect(actions[method]()).rejects.toThrow();
+    expect(fetch).not.toHaveBeenCalled();
+    expect(client.config).toStrictEqual(config);
+  }
+);
+
+test('fetchCallReadOnly requires a qualified contract before HTTP', async () => {
+  const fetch = respond({ okay: true, result: Cl.serialize(Cl.uint(7)) });
+  await expect(
+    new SbtcApiClientMainnet().fetchCallReadOnly({
+      contractAddress: 'ST000000000000000000002AMW42H',
+      functionName: 'get-name',
+    })
+  ).rejects.toThrow();
+  expect(fetch).not.toHaveBeenCalled();
+});
 
 test('default client configs', () => {
   expect(new SbtcApiClientMainnet().config).toEqual({
@@ -90,6 +149,59 @@ test('mainnet fetchSignersAddress preserves custom API and contract overrides', 
     expect.objectContaining({ method: 'POST' })
   );
 });
+
+const SBTC_CONTRACT_FORMS = [
+  'SP000000000000000000002Q6VF78',
+  'SP000000000000000000002Q6VF78.sbtc-token',
+  'SP000000000000000000002Q6VF78.custom-token',
+] as const;
+test.each(SBTC_CONTRACT_FORMS)(
+  'signer lookups accept configured contract %s without changing config',
+  async sbtcContract => {
+    const fetch = respond({ okay: true, result: `0x0200000021${'02' + SIGNERS}` });
+    const client = new SbtcApiClientMainnet({ stxApiUrl: 'http://stx', sbtcContract });
+    const config = { ...client.config };
+
+    expect(await client.fetchSignersPublicKey()).toBe(SIGNERS);
+    expect(await client.fetchSignersAddress()).toBe(
+      btc.p2tr(SIGNERS, undefined, btc.NETWORK).address
+    );
+    expect(fetch).toHaveBeenCalledTimes(2);
+    for (const [url] of fetch.mock.calls) {
+      expect(url).toBe(
+        'http://stx/v2/contracts/call-read/SP000000000000000000002Q6VF78/sbtc-registry/get-current-aggregate-pubkey'
+      );
+    }
+    expect(client.config).toStrictEqual(config);
+  }
+);
+
+const SIGNER_CONTRACT_OVERRIDES = [
+  'SM3VDXK3WZZSA84XXFKAFAF15NNZX32CTSG82JFQ4',
+  'SM3VDXK3WZZSA84XXFKAFAF15NNZX32CTSG82JFQ4.sbtc-registry',
+  'SM3VDXK3WZZSA84XXFKAFAF15NNZX32CTSG82JFQ4.sbtc-token',
+] as const;
+test.each(SIGNER_CONTRACT_OVERRIDES)(
+  'signer lookups accept explicit contract %s instead of config',
+  async contractAddress => {
+    const fetch = respond({ okay: true, result: `0x0200000021${'02' + SIGNERS}` });
+    const client = new SbtcApiClientMainnet({
+      stxApiUrl: 'http://stx',
+      sbtcContract: 'SP000000000000000000002Q6VF78.custom-token',
+    });
+
+    expect(await client.fetchSignersPublicKey(contractAddress)).toBe(SIGNERS);
+    expect(await client.fetchSignersAddress(contractAddress)).toBe(
+      btc.p2tr(SIGNERS, undefined, btc.NETWORK).address
+    );
+    expect(fetch).toHaveBeenCalledTimes(2);
+    for (const [url] of fetch.mock.calls) {
+      expect(url).toBe(
+        'http://stx/v2/contracts/call-read/SM3VDXK3WZZSA84XXFKAFAF15NNZX32CTSG82JFQ4/sbtc-registry/get-current-aggregate-pubkey'
+      );
+    }
+  }
+);
 
 test('fetchCallReadOnly posts serialized args to the contract path', async () => {
   const fetch = respond({ okay: true, result: Cl.serialize(Cl.uint(7)) });
@@ -176,18 +288,175 @@ test('fetchDeposit reads the deposit at txid and vout', async () => {
   expect(fetch).toHaveBeenCalledWith(`https://sbtc-emily.com/deposit/${txid}/1`);
 });
 
-test('fetchSbtcBalance calls the deployer address without a contract name', async () => {
-  const fetch = respond('No such file or directory');
+const DEPOSIT_HTTP_ERRORS = [
+  ['not found, string overload', 404, '{"message":"Resource not found"}', undefined],
+  ['not found, object overload', 404, '{"message":"Resource not found"}', 2],
+  ['invalid request', 400, '{"message":"Invalid request body"}', 0],
+  ['method not allowed', 405, '{"message":"Method not allowed"}', 1],
+  ['server error', 500, '{"message":"Internal server error"}', 0],
+  ['non-JSON server error', 500, '<html>Bad gateway</html>', 3],
+  ['empty not-found response', 404, '', 0],
+] as const;
+test.each(DEPOSIT_HTTP_ERRORS)(
+  'fetchDeposit rejects %s before decoding',
+  async (_, status, body, vout) => {
+    const response = new Response(body, { status });
+    const json = vi.spyOn(response, 'json');
+    const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(response);
+    const client = new SbtcApiClientTestnet({ sbtcApiUrl: 'http://emily' });
+    const txid = 'ab'.repeat(32);
+    const result =
+      vout === undefined ? client.fetchDeposit(txid) : client.fetchDeposit({ txid, vout });
 
-  // Pins sbtc 0.3.2, which calls the wrong contract and parses the 404 page.
-  await expect(
-    new SbtcApiClientMainnet().fetchSbtcBalance('SP000000000000000000002Q6VF78')
-  ).rejects.toThrow(SyntaxError);
-  expect(fetch).toHaveBeenCalledWith(
-    'https://api.hiro.so/v2/contracts/call-read/SM3VDXK3WZZSA84XXFKAFAF15NNZX32CTSG82JFQ4/get-balance',
-    expect.anything()
+    await expect(result).rejects.toThrow(new Error(`Failed to fetch deposit: HTTP ${status}`));
+    expect(json).not.toHaveBeenCalled();
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(`http://emily/deposit/${txid}/${vout ?? 0}`);
+  }
+);
+
+const DEPOSIT_SUCCESS_INPUTS = [undefined, 0, 2] as const;
+test.each(DEPOSIT_SUCCESS_INPUTS)(
+  'fetchDeposit with vout %s preserves a successful body',
+  async vout => {
+    const body = {
+      bitcoinTxid: 'ab'.repeat(32),
+      bitcoinTxOutputIndex: vout ?? 0,
+      status: 'pending',
+    };
+    const fetch = respond(body);
+    const client = new SbtcApiClientMainnet({ sbtcApiUrl: 'http://emily' });
+
+    const result =
+      vout === undefined
+        ? await client.fetchDeposit(body.bitcoinTxid)
+        : await client.fetchDeposit({ txid: body.bitcoinTxid, vout });
+
+    expect(result).toStrictEqual(body);
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(
+      `http://emily/deposit/${body.bitcoinTxid}/${vout ?? 0}`
+    );
+  }
+);
+
+test('fetchDeposit preserves transport errors', async () => {
+  const error = new TypeError('fetch failed');
+  vi.spyOn(globalThis, 'fetch').mockRejectedValue(error);
+
+  await expect(new SbtcApiClientMainnet().fetchDeposit('ab'.repeat(32))).rejects.toBe(error);
+});
+
+test('fetchDeposit preserves JSON errors on successful responses', async () => {
+  respond('not JSON');
+
+  await expect(new SbtcApiClientMainnet().fetchDeposit('ab'.repeat(32))).rejects.toThrow(
+    SyntaxError
   );
 });
+
+test('fetchSbtcBalance calls sbtc-token and decodes its response', async () => {
+  const url =
+    'https://api.hiro.so/v2/contracts/call-read/SM3VDXK3WZZSA84XXFKAFAF15NNZX32CTSG82JFQ4/sbtc-token/get-balance';
+  const fetch = vi
+    .spyOn(globalThis, 'fetch')
+    .mockImplementation(async input =>
+      input === url
+        ? Response.json({ okay: true, result: '0x070100000000000000000000000000000748' })
+        : new Response('No such file or directory', { status: 404 })
+    );
+
+  expect(await new SbtcApiClientMainnet().fetchSbtcBalance('SP000000000000000000002Q6VF78')).toBe(
+    1864n
+  );
+  expect(fetch).toHaveBeenCalledExactlyOnceWith(
+    url,
+    expect.objectContaining({
+      method: 'POST',
+      body: JSON.stringify({
+        sender: 'ST000000000000000000002AMW42H',
+        arguments: [Cl.serialize(Cl.principal('SP000000000000000000002Q6VF78'))],
+      }),
+    })
+  );
+});
+
+const SBTC_BALANCE_CLIENTS = [
+  [
+    'testnet',
+    () => new SbtcApiClientTestnet(),
+    'https://api.testnet.hiro.so/v2/contracts/call-read/SNGWPN3XDAQE673MXYXF81016M50NHF5X5PWWM70/sbtc-token/get-balance',
+    0n,
+  ],
+  [
+    'devenv',
+    () => new SbtcApiClientDevenv(),
+    'http://localhost:3999/v2/contracts/call-read/SN3R84XZYA63QS28932XQF3G1J8R9PC3W76P9CSQS/sbtc-token/get-balance',
+    42n,
+  ],
+  [
+    'custom mainnet',
+    () =>
+      new SbtcApiClientMainnet({
+        stxApiUrl: 'http://stx',
+        sbtcContract: 'SP000000000000000000002Q6VF78',
+      }),
+    'http://stx/v2/contracts/call-read/SP000000000000000000002Q6VF78/sbtc-token/get-balance',
+    9007199254740993n,
+  ],
+  [
+    'base',
+    () =>
+      new SbtcApiClient({
+        stxApiUrl: 'http://custom-stx',
+        sbtcContract: 'ST000000000000000000002AMW42H',
+        btcApiUrl: 'http://btc',
+        sbtcApiUrl: 'http://emily',
+      }),
+    'http://custom-stx/v2/contracts/call-read/ST000000000000000000002AMW42H/sbtc-token/get-balance',
+    7n,
+  ],
+  [
+    'already qualified custom contract',
+    () =>
+      new SbtcApiClientMainnet({
+        stxApiUrl: 'http://stx',
+        sbtcContract: 'SP000000000000000000002Q6VF78.sbtc-token',
+      }),
+    'http://stx/v2/contracts/call-read/SP000000000000000000002Q6VF78/sbtc-token/get-balance',
+    9n,
+  ],
+  [
+    'explicit custom token name',
+    () =>
+      new SbtcApiClientMainnet({
+        stxApiUrl: 'http://stx',
+        sbtcContract: 'SP000000000000000000002Q6VF78.custom-token',
+      }),
+    'http://stx/v2/contracts/call-read/SP000000000000000000002Q6VF78/custom-token/get-balance',
+    11n,
+  ],
+] as const;
+test.each(SBTC_BALANCE_CLIENTS)(
+  '%s fetchSbtcBalance preserves client settings and bigint amounts',
+  async (_, create, url, amount) => {
+    const fetch = respond({ okay: true, result: Cl.serialize(Cl.ok(Cl.uint(amount))) });
+    const address = 'ST3497E9JFQ7KB9VEHAZRWYKF3296WQZEXBPXG193';
+    const client = create();
+    const config = { ...client.config };
+
+    expect(await client.fetchSbtcBalance(address)).toBe(amount);
+    expect(client.config).toStrictEqual(config);
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(
+      url,
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({
+          sender: 'ST000000000000000000002AMW42H',
+          arguments: [Cl.serialize(Cl.address(address))],
+        }),
+      })
+    );
+  }
+);
 
 test.each([
   [undefined, 0],

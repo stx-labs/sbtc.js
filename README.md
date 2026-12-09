@@ -239,6 +239,8 @@ const result = await client.fetchCallReadOnly({
 });
 ```
 
+`fetchDeposit` rejects non-success HTTP responses, including an unknown deposit (`404`).
+
 ## API
 
 ### `sbtcDepositHelper`
@@ -264,7 +266,7 @@ const result = await client.fetchCallReadOnly({
 
 | Parameter      | Description                                       | Type     | Default                                              |
 | -------------- | ------------------------------------------------- | -------- | ---------------------------------------------------- |
-| `sbtcContract` | The multisig address of the initial sBTC contract | `string` | Mainnet: `SM3VDXK3WZZSA84XXFKAFAF15NNZX32CTSG82JFQ4` |
+| `sbtcContract` | Bare canonical issuer or qualified token identifier (`issuer.token-name`) | `string` | Mainnet: `SM3VDXK3WZZSA84XXFKAFAF15NNZX32CTSG82JFQ4` |
 |                |                                                   |          | Testnet: `SNGWPN3XDAQE673MXYXF81016M50NHF5X5PWWM70`  |
 |                |                                                   |          | Devenv: `SN3R84XZYA63QS28932XQF3G1J8R9PC3W76P9CSQS`  |
 | `sbtcApiUrl`   | The base URL of the sBTC API (Emily)              | `string` | Mainnet: `https://sbtc-emily.com`                    |
@@ -276,3 +278,9 @@ const result = await client.fetchCallReadOnly({
 | `stxApiUrl`    | The base URL of the Stacks API                    | `string` | Mainnet: `https://api.hiro.so`                       |
 |                |                                                   |          | Testnet: `https://api.testnet.hiro.so`               |
 |                |                                                   |          | Devenv: `http://localhost:3999`                      |
+
+`sbtcContract` accepts canonical `SP`, `SM`, `ST` and `SN` issuers. Balance lookups
+use the supplied token name, or `sbtc-token` for a bare issuer. Signer lookups
+validate the full reference but ignore its token name and use `sbtc-registry`.
+`fetchCallReadOnly` requires an explicit qualified `issuer.contract-name`;
+invalid or noncanonical references reject before HTTP without normalization.
