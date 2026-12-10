@@ -9,6 +9,7 @@ import { runInThisContext } from 'node:vm';
 import * as published from 'sbtc-0.3.2';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import * as source from '../src';
+import { INVALID_CONTRACT_REFERENCES } from './helpers/contract-references';
 
 type Sbtc = typeof source;
 
@@ -358,7 +359,7 @@ test('wrapLazyProxy retries after a rejection', () =>
 
 test('SbtcApiClient requests and results', async () => {
   const run = async (s: Sbtc) => {
-    const calls: unknown[] = [];
+    const calls: [string, unknown, unknown, unknown][] = [];
     const balances = ['0x0701' + '2a'.padStart(32, '0'), '0x09'];
     vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
       calls.push([url, init?.method, init?.headers && { ...init.headers }, init?.body]);
@@ -414,7 +415,17 @@ test('SbtcApiClient requests and results', async () => {
     return { calls, results };
   };
   const result = await run(current);
-  expect(result).toStrictEqual(await run(published as unknown as Sbtc));
+  const expected = await run(published as unknown as Sbtc);
+  // Only the two balance URLs intentionally differ: sbtc 0.3.2 omitted sbtc-token.
+  const legacyBalanceUrl =
+    'http://localhost:3999/v2/contracts/call-read/SN3R84XZYA63QS28932XQF3G1J8R9PC3W76P9CSQS/get-balance';
+  const balanceUrl =
+    'http://localhost:3999/v2/contracts/call-read/SN3R84XZYA63QS28932XQF3G1J8R9PC3W76P9CSQS/sbtc-token/get-balance';
+  expect(expected.calls[13][0]).toBe(legacyBalanceUrl);
+  expect(expected.calls[14][0]).toBe(legacyBalanceUrl);
+  expected.calls[13][0] = balanceUrl;
+  expected.calls[14][0] = balanceUrl;
+  expect(result).toStrictEqual(expected);
   expect(result.results[10]).toHaveProperty('error');
   expect(result.results[11]).toHaveProperty('error');
 });
@@ -905,10 +916,20 @@ test('helpers that the deposit helper calls, called directly', () => {
   });
 });
 
-const API_CLIENT_NAMES = ['SbtcApiClient', 'SbtcApiClientMainnet', 'SbtcApiClientTestnet'] as const;
-test.each(API_CLIENT_NAMES)('%s requests', async name => {
+const API_CLIENT_CASES = [
+  ['SbtcApiClient', 'http://stx/v2/contracts/call-read/SP000000000000000000002Q6VF78'],
+  [
+    'SbtcApiClientMainnet',
+    'https://api.hiro.so/v2/contracts/call-read/SM3VDXK3WZZSA84XXFKAFAF15NNZX32CTSG82JFQ4',
+  ],
+  [
+    'SbtcApiClientTestnet',
+    'https://api.testnet.hiro.so/v2/contracts/call-read/SNGWPN3XDAQE673MXYXF81016M50NHF5X5PWWM70',
+  ],
+] as const;
+test.each(API_CLIENT_CASES)('%s requests', async (name, balanceContractUrl) => {
   const run = async (s: Sbtc) => {
-    const calls: unknown[] = [];
+    const calls: [string, unknown, unknown, unknown][] = [];
     vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
       calls.push([url, init?.method, init?.headers && { ...init.headers }, init?.body]);
       if (url.includes('/v2/contracts/call-read/'))
@@ -965,5 +986,179 @@ test.each(API_CLIENT_NAMES)('%s requests', async name => {
       undefined,
     ];
   }
+  // Published 0.3.2 omitted the token contract name, so this URL intentionally differs.
+  expect(expected.calls[5][0]).toBe(`${balanceContractUrl}/get-balance`);
+  expected.calls[5][0] = `${balanceContractUrl}/sbtc-token/get-balance`;
   expect(actual).toStrictEqual(expected);
+});
+
+const DEPOSIT_HTTP_ERROR_STATUSES = [400, 404, 405, 500] as const;
+test.each(DEPOSIT_HTTP_ERROR_STATUSES)(
+  'fetchDeposit intentionally rejects HTTP %s instead of returning the error body',
+  async status => {
+    const body = { message: status === 404 ? 'Resource not found' : 'Request failed' };
+    vi.stubGlobal('fetch', async () => Response.json(body, { status }));
+
+    expect(await new published.SbtcApiClientDevenv().fetchDeposit(TXID)).toStrictEqual(body);
+    await expect(new current.SbtcApiClientDevenv().fetchDeposit(TXID)).rejects.toThrow(
+      new Error(`Failed to fetch deposit: HTTP ${status}`)
+    );
+  }
+);
+
+const ERROR_BODY_CANCELLATIONS = ['fulfilled', 'rejected', 'pending'] as const;
+test.each(ERROR_BODY_CANCELLATIONS)(
+  'fetchDeposit initiates %s cancellation without reading the error body',
+  { timeout: 1_000 },
+  async mode => {
+    const read = vi.fn();
+    const cancel = vi.fn(() => {
+      if (mode === 'rejected') return Promise.reject(new Error('Cancellation failed'));
+      if (mode === 'pending') return new Promise<void>(() => {});
+      return Promise.resolve();
+    });
+    const body = new ReadableStream<Uint8Array>({ pull: read, cancel }, { highWaterMark: 0 });
+    const response = new Response(body, { status: 503 });
+    const json = vi.spyOn(response, 'json');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => response)
+    );
+
+    await expect(new current.SbtcApiClientDevenv().fetchDeposit(TXID)).rejects.toThrow(
+      new Error('Failed to fetch deposit: HTTP 503')
+    );
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(response.bodyUsed).toBe(true);
+    expect(read).not.toHaveBeenCalled();
+    expect(json).not.toHaveBeenCalled();
+  }
+);
+
+test('fetchDeposit preserves HTTP status with a null response body', async () => {
+  const response = new Response(null, { status: 503 });
+  const json = vi.spyOn(response, 'json');
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => response)
+  );
+  await expect(new current.SbtcApiClientDevenv().fetchDeposit(TXID)).rejects.toThrow(
+    new Error('Failed to fetch deposit: HTTP 503')
+  );
+  expect(json).not.toHaveBeenCalled();
+});
+
+test('fetchSbtcBalance preserves an already qualified custom contract', () =>
+  both(async s => {
+    const calls: unknown[] = [];
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      calls.push([url, init]);
+      return Response.json({ okay: true, result: Cl.serialize(Cl.ok(Cl.uint(9))) });
+    });
+    const client = new s.SbtcApiClientMainnet({
+      stxApiUrl: 'http://stx',
+      sbtcContract: 'SP000000000000000000002Q6VF78.sbtc-token',
+    });
+    return { balance: await client.fetchSbtcBalance(STACKS[1]), calls, config: client.config };
+  }));
+
+const CONTRACT_FORM_CLIENTS = [
+  'SbtcApiClient',
+  'SbtcApiClientMainnet',
+  'SbtcApiClientTestnet',
+  'SbtcApiClientDevenv',
+] as const;
+test.each(CONTRACT_FORM_CLIENTS)('%s accepts both contract config forms', async name => {
+  for (const suffix of ['', '.sbtc-token', '.custom-token', `.${'a'.repeat(128)}`]) {
+    const calls: string[] = [];
+    vi.stubGlobal('fetch', async (url: string) => {
+      calls.push(url);
+      return Response.json({
+        okay: true,
+        result: url.endsWith('/get-balance')
+          ? Cl.serialize(Cl.ok(Cl.uint(9)))
+          : `0x0200000021${'02' + SIGNERS}`,
+      });
+    });
+    const deployer = 'SP000000000000000000002Q6VF78';
+    const client = new current[name]({
+      stxApiUrl: 'http://stx',
+      btcApiUrl: 'http://btc',
+      sbtcApiUrl: 'http://emily',
+      sbtcContract: `${deployer}${suffix}`,
+    });
+    const config = { ...client.config };
+    const network = name === 'SbtcApiClientMainnet' ? current.MAINNET : current.REGTEST;
+
+    expect(await client.fetchSbtcBalance(STACKS[1])).toBe(9n);
+    expect(await client.fetchSignersPublicKey()).toBe(SIGNERS);
+    expect(await client.fetchSignersAddress()).toBe(btc.p2tr(SIGNERS, undefined, network).address);
+    expect(await client.fetchSignersPublicKey(`${STACKS[0]}${suffix}`)).toBe(SIGNERS);
+    expect(await client.fetchSignersAddress(`${STACKS[0]}${suffix}`)).toBe(
+      btc.p2tr(SIGNERS, undefined, network).address
+    );
+    const token = suffix ? suffix.slice(1) : 'sbtc-token';
+    expect(
+      await client.fetchCallReadOnly({
+        contractAddress: `${deployer}.${token}`,
+        functionName: 'get-balance',
+      })
+    ).toEqual(Cl.ok(Cl.uint(9)));
+    const base = 'http://stx/v2/contracts/call-read';
+    const registry = 'sbtc-registry/get-current-aggregate-pubkey';
+    expect(calls).toStrictEqual([
+      `${base}/${deployer}/${suffix ? suffix.slice(1) : 'sbtc-token'}/get-balance`,
+      `${base}/${deployer}/${registry}`,
+      `${base}/${deployer}/${registry}`,
+      `${base}/${STACKS[0]}/${registry}`,
+      `${base}/${STACKS[0]}/${registry}`,
+      `${base}/${deployer}/${token}/get-balance`,
+    ]);
+    expect(client.config).toStrictEqual(config);
+  }
+});
+
+const INVALID_CONTRACT_CLIENT_CASES = [
+  'SbtcApiClient',
+  'SbtcApiClientMainnet',
+  'SbtcApiClientTestnet',
+  'SbtcApiClientDevenv',
+] as const;
+test.each(INVALID_CONTRACT_CLIENT_CASES)('%s rejects invalid references', async name => {
+  const fetch = vi.fn(async () => {
+    throw new Error('HTTP must not be attempted');
+  });
+  vi.stubGlobal('fetch', fetch);
+  for (const reference of INVALID_CONTRACT_REFERENCES) {
+    const client = new current[name]({
+      ...new current.SbtcApiClientMainnet().config,
+      sbtcContract: reference,
+    });
+    const config = { ...client.config };
+    await expect(client.fetchSignersPublicKey()).rejects.toThrow();
+    await expect(client.fetchSignersAddress()).rejects.toThrow();
+    await expect(client.fetchSbtcBalance(STACKS[1])).rejects.toThrow();
+    const explicit = new current[name]({
+      ...config,
+      sbtcContract: 'ST000000000000000000002AMW42H',
+    });
+    await expect(explicit.fetchSignersPublicKey(reference)).rejects.toThrow();
+    await expect(explicit.fetchSignersAddress(reference)).rejects.toThrow();
+    await expect(
+      client.fetchCallReadOnly({ contractAddress: reference, functionName: 'get-name' })
+    ).rejects.toThrow();
+    expect(client.config).toStrictEqual(config);
+  }
+  const client = new current[name](new current.SbtcApiClientMainnet().config);
+  await expect(
+    client.fetchCallReadOnly({
+      contractAddress: 'ST000000000000000000002AMW42H',
+      functionName: 'get-name',
+    })
+  ).rejects.toThrow('Expected a qualified Stacks contract identifier');
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+test('contract reference parser is not part of the public SDK exports', () => {
+  expect(current).not.toHaveProperty('parseContractReference');
 });

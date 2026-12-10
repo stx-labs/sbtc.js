@@ -40,11 +40,10 @@ test('sbtc 0.3.2 fetchFeeRate throws on the recorded 404 page of the proxy', asy
   expect(fetch).toHaveBeenLastCalledWith(`${proxy}/v1/fees/recommended`);
 });
 
-test('fetchDeposit returns the 404 body as a deposit', async () => {
+test('fetchDeposit rejects the recorded 404 response', async () => {
   const txid = 'a9a451fa6b0a5c387c997e4a229f1625574b56560559cd75d3c89a0c2ee302ac';
 
-  // Pins sbtc 0.3.2, which returns error responses as deposits.
-  expect(await tnet.fetchDeposit(txid)).toEqual({ message: 'Resource not found' });
+  await expect(tnet.fetchDeposit(txid)).rejects.toThrow('Failed to fetch deposit: HTTP 404');
   expect(fetch).toHaveBeenLastCalledWith(`https://beta.sbtc-emily.com/deposit/${txid}/0`);
 });
 
