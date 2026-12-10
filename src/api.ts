@@ -1,16 +1,20 @@
 import * as btc from '@scure/btc-signer';
+import { PubT, equalBytes, validatePubkey } from '@scure/btc-signer/utils.js';
 import { TransactionInput } from '@scure/btc-signer/psbt.js';
 import { STACKS_DEVNET } from '@stacks/network';
 import {
   BufferCV,
   Cl,
   ClarityValue,
+  ClarityType,
   ResponseOkCV,
   UIntCV,
   fetchCallReadOnlyFunction,
 } from '@stacks/transactions';
 import { MAINNET, REGTEST } from './constants';
+import { unique } from './internal/array';
 import { parseContractReference } from './contract-reference';
+import { decodeV2Hex, depositMetadataV2, depositPrefixV2 } from './internal/deposit-v2-data';
 import { wrapLazyProxy } from './utils';
 import { hexToBytes } from '@stacks/common';
 
@@ -48,6 +52,8 @@ export type MempoolFeeEstimates = {
 };
 
 export type SbtcApiNotifyResponse = {
+  /** Absent on Emily deployments predating protocol V2. */
+  version?: 'v1' | 'v2';
   bitcoinTxid: string;
   bitcoinTxOutputIndex: number;
   recipient: string;
@@ -78,6 +84,42 @@ export interface BaseClientConfig {
   btcApiUrl: string;
   stxApiUrl: string;
   sbtcApiUrl: string;
+}
+
+export interface SbtcSignerKeySet {
+  /** Compressed registry identity keys, before BIP32 signing-key derivation. */
+  signerIdentityKeys: string[];
+  signaturesRequired: number;
+}
+
+function isV2RegistryMarker(value: string): boolean {
+  return /^ff[0-9a-f]{64}$/i.test(value);
+}
+
+function depositNotificationMetadata({
+  depositScript,
+  reclaimScript,
+  stacksAddress,
+  maxSignerFee,
+}: {
+  depositScript: string;
+  reclaimScript: string;
+  stacksAddress?: string;
+  maxSignerFee?: number;
+}) {
+  // A prefixed V2 marker must fail strict hex decoding, not fall through to the V1 request path.
+  if (!/^(?:0x)?82/i.test(depositScript)) return;
+  if (stacksAddress === undefined || maxSignerFee === undefined) {
+    throw new Error('V2 deposits require stacksAddress and maxSignerFee metadata');
+  }
+  const originalScript = decodeV2Hex(depositScript, 'Deposit script');
+  decodeV2Hex(reclaimScript, 'Reclaim script');
+  const metadata = depositMetadataV2({ stacksAddress, maxSignerFee });
+  const prefix = depositPrefixV2(metadata);
+  if (!equalBytes(originalScript.slice(0, prefix.length), prefix)) {
+    throw new Error('V2 metadata does not match the original deposit script');
+  }
+  return metadata;
 }
 
 export class SbtcApiClient {
@@ -142,20 +184,32 @@ export class SbtcApiClient {
     reclaimScript,
     vout = 0,
     transaction,
+    stacksAddress,
+    maxSignerFee,
   }: {
     depositScript: string;
     reclaimScript: string;
     /** Optional, output index (defaults to `0`) */
     vout?: number;
     transaction: btc.Transaction | string;
+    /** Required for V2 deposits; serialized as Emily's recipient metadata. */
+    stacksAddress?: string;
+    /** Required for V2 deposits, including an explicit zero maximum fee. */
+    maxSignerFee?: number;
   }) {
     const tx =
       typeof transaction === 'string'
         ? btc.Transaction.fromRaw(hexToBytes(transaction))
         : transaction;
     if (!tx.isFinal) throw new Error('Transaction is not finalized');
+    const metadata = depositNotificationMetadata({
+      depositScript,
+      reclaimScript,
+      stacksAddress,
+      maxSignerFee,
+    });
 
-    return (await fetch(`${this.config.sbtcApiUrl}/deposit`, {
+    const response = await fetch(`${this.config.sbtcApiUrl}/deposit`, {
       method: 'POST',
       headers: {
         // needed for CORS
@@ -168,11 +222,24 @@ export class SbtcApiClient {
         depositScript,
         reclaimScript,
         transactionHex: tx.hex,
+        ...metadata,
       }),
-    }).then(res => res.json())) as SbtcApiNotifyResponse;
+    });
+    if (metadata !== undefined && !response.ok) {
+      try {
+        void response.body?.cancel().catch(() => {});
+      } catch {
+        // A cleanup failure must not mask Emily's HTTP status.
+      }
+      throw new Error(`V2 deposit notification failed: HTTP ${response.status}`);
+    }
+    return (await response.json()) as SbtcApiNotifyResponse;
   }
 
-  /** The override accepts a deployer address or contract identifier, like `sbtcContract`. */
+  /**
+   * The override accepts a deployer address or contract identifier, like `sbtcContract`.
+   * @deprecated For V2 deposits, use `fetchSignerKeySet` instead of the V1 aggregate key.
+   */
   async fetchSignersPublicKey(contractAddress?: string): Promise<string> {
     const { issuer } = parseContractReference(contractAddress ?? this.config.sbtcContract);
     const res = (await fetchCallReadOnlyFunction({
@@ -184,10 +251,60 @@ export class SbtcApiClient {
       client: { baseUrl: this.config.stxApiUrl },
     })) as BufferCV;
 
+    if (isV2RegistryMarker(res.value)) {
+      throw new Error('Registry contains a V2 marker, not a V1 aggregate public key');
+    }
     return res.value.slice(2);
   }
 
-  /** The override accepts a deployer address or contract identifier, like `sbtcContract`. */
+  /**
+   * Fetches signer identity keys and the signature threshold from the registry.
+   * Defaults to `sbtc-registry` at the address in `config.sbtcContract`.
+   * `contractAddress` overrides the address and, if included, the contract name.
+   */
+  async fetchSignerKeySet(contractAddress?: string): Promise<SbtcSignerKeySet> {
+    const { issuer, contractName: registry = 'sbtc-registry' } = parseContractReference(
+      contractAddress ?? this.config.sbtcContract
+    );
+    const res = await fetchCallReadOnlyFunction({
+      contractAddress: issuer,
+      contractName: contractAddress === undefined ? 'sbtc-registry' : registry,
+      functionName: 'get-current-signer-data',
+      functionArgs: [],
+      senderAddress: STACKS_DEVNET.bootAddress,
+      client: { baseUrl: this.config.stxApiUrl },
+    });
+    if (res.type !== ClarityType.Tuple) throw new Error('Registry signer data must be a tuple');
+    const signerSet = res.value['current-signer-set'];
+    const threshold = res.value['current-signature-threshold'];
+    if (signerSet?.type !== ClarityType.List || threshold?.type !== ClarityType.UInt) {
+      throw new Error('Registry signer set or signature threshold is missing');
+    }
+    const signerIdentityKeys = unique(
+      signerSet.value.map(entry => {
+        if (entry.type !== ClarityType.Buffer || !/^(02|03)[0-9a-f]{64}$/i.test(entry.value)) {
+          throw new Error('Registry signer identity keys must be compressed public keys');
+        }
+        validatePubkey(hexToBytes(entry.value), PubT.ecdsa);
+        return entry.value.toLowerCase();
+      })
+    );
+    const signaturesRequired = Number(threshold.value);
+    if (
+      signerIdentityKeys.length > 16 ||
+      !Number.isSafeInteger(signaturesRequired) ||
+      signaturesRequired < 1 ||
+      signaturesRequired > signerIdentityKeys.length
+    ) {
+      throw new Error('Registry signature threshold must satisfy 1 <= threshold <= signers <= 16');
+    }
+    return { signerIdentityKeys, signaturesRequired };
+  }
+
+  /**
+   * The override accepts a deployer address or contract identifier, like `sbtcContract`.
+   * @deprecated V1 aggregate-key address; for V2 deposits, use `fetchSignerKeySet` with a V2 builder.
+   */
   async fetchSignersAddress(contractAddress?: string): Promise<string> {
     const pub = await this.fetchSignersPublicKey(contractAddress ?? this.config.sbtcContract);
     return btc.p2tr(pub, undefined, REGTEST).address!;
@@ -289,7 +406,10 @@ export class SbtcApiClientMainnet extends SbtcApiClient {
   }
 
   // If more client methods need the Bitcoin network, move it into config.
-  /** The override accepts a deployer address or contract identifier, like `sbtcContract`. */
+  /**
+   * The override accepts a deployer address or contract identifier, like `sbtcContract`.
+   * @deprecated V1 aggregate-key address; for V2 deposits, use `fetchSignerKeySet` with a V2 builder.
+   */
   override async fetchSignersAddress(contractAddress?: string): Promise<string> {
     const pub = await this.fetchSignersPublicKey(contractAddress ?? this.config.sbtcContract);
     return btc.p2tr(pub, undefined, MAINNET).address!;
