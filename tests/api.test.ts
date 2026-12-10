@@ -3,6 +3,7 @@ import { Cl } from '@stacks/transactions';
 import { afterEach, expect, test, vi } from 'vitest';
 import {
   REGTEST,
+  SbtcApiClient,
   SbtcApiClientDevenv,
   SbtcApiClientMainnet,
   SbtcApiClientTestnet,
@@ -34,7 +35,7 @@ test('default client configs', () => {
     sbtcApiUrl: 'https://beta.sbtc-emily.com',
     sbtcContract: 'SNGWPN3XDAQE673MXYXF81016M50NHF5X5PWWM70',
   });
-  // Pins the sbtc 0.3.2 default; a fix should use the devenv's esplora on :3002.
+  // Pins the sbtc 0.3.2 default until the devenv endpoint is verified.
   expect(new SbtcApiClientDevenv().config).toEqual({
     btcApiUrl: 'http://localhost:3010/api/proxy',
     stxApiUrl: 'http://localhost:3999',
@@ -53,12 +54,40 @@ test('fetchSignersPublicKey reads sbtc-registry and drops the key prefix', async
   );
 });
 
-test('fetchSignersAddress always returns a regtest address', async () => {
-  respond({ okay: true, result: `0x0200000021${'02' + SIGNERS}` });
+const SIGNERS_ADDRESS_CLIENTS = [
+  ['mainnet', () => new SbtcApiClientMainnet(), btc.NETWORK],
+  ['testnet', () => new SbtcApiClientTestnet(), REGTEST],
+  ['devenv', () => new SbtcApiClientDevenv(), REGTEST],
+  ['base', () => new SbtcApiClient(new SbtcApiClientMainnet().config), REGTEST],
+] as const;
+test.each(SIGNERS_ADDRESS_CLIENTS)(
+  '%s fetchSignersAddress uses its Bitcoin network',
+  async (_, create, network) => {
+    const fetch = respond({ okay: true, result: `0x0200000021${'02' + SIGNERS}` });
+    const client = create();
 
-  // Pins sbtc 0.3.2, which always derives a regtest address.
-  expect(await new SbtcApiClientMainnet().fetchSignersAddress()).toBe(
-    btc.p2tr(SIGNERS, undefined, REGTEST).address
+    expect(await client.fetchSignersAddress()).toBe(btc.p2tr(SIGNERS, undefined, network).address);
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(
+      `${client.config.stxApiUrl}/v2/contracts/call-read/${client.config.sbtcContract}/sbtc-registry/get-current-aggregate-pubkey`,
+      expect.objectContaining({ method: 'POST' })
+    );
+  }
+);
+
+test('mainnet fetchSignersAddress preserves custom API and contract overrides', async () => {
+  const fetch = respond({ okay: true, result: `0x0200000021${'02' + SIGNERS}` });
+  const client = new SbtcApiClientMainnet({
+    btcApiUrl: 'http://btc',
+    stxApiUrl: 'http://stx',
+    sbtcContract: 'SP000000000000000000002Q6VF78',
+  });
+
+  expect(await client.fetchSignersAddress('SM3VDXK3WZZSA84XXFKAFAF15NNZX32CTSG82JFQ4')).toBe(
+    btc.p2tr(SIGNERS, undefined, btc.NETWORK).address
+  );
+  expect(fetch).toHaveBeenCalledExactlyOnceWith(
+    'http://stx/v2/contracts/call-read/SM3VDXK3WZZSA84XXFKAFAF15NNZX32CTSG82JFQ4/sbtc-registry/get-current-aggregate-pubkey',
+    expect.objectContaining({ method: 'POST' })
   );
 });
 
@@ -92,6 +121,50 @@ test('fetchFeeRate maps low, medium and high to the mempool estimates', async ()
   expect(await client.fetchFeeRate('high')).toBe(3);
   expect(fetch).toHaveBeenCalledWith('https://mempool.space/api/v1/fees/recommended');
 });
+
+test('fetchFeeRates uses the testnet proxy without duplicating v1', async () => {
+  const url = 'https://beta.sbtc-mempool.tech/api/proxy/fees/recommended';
+  const estimates = { fastestFee: 3, halfHourFee: 2, hourFee: 1 };
+  const fetch = vi
+    .spyOn(globalThis, 'fetch')
+    .mockImplementation(async input =>
+      input === url
+        ? Response.json(estimates)
+        : new Response('Cannot GET /api/v1/v1/fees/recommended', { status: 404 })
+    );
+
+  expect(await new SbtcApiClientTestnet().fetchFeeRates()).toEqual(estimates);
+  expect(fetch).toHaveBeenCalledExactlyOnceWith(url);
+});
+
+const FEE_API_CLIENTS = [
+  ['mainnet', () => new SbtcApiClientMainnet(), 'https://mempool.space/api/v1/fees/recommended'],
+  [
+    'devenv',
+    () => new SbtcApiClientDevenv(),
+    'http://localhost:3010/api/proxy/v1/fees/recommended',
+  ],
+  [
+    'custom testnet',
+    () => new SbtcApiClientTestnet({ btcApiUrl: 'http://btc' }),
+    'http://btc/v1/fees/recommended',
+  ],
+  [
+    'base',
+    () => new SbtcApiClient(new SbtcApiClientMainnet().config),
+    'https://mempool.space/api/v1/fees/recommended',
+  ],
+] as const;
+test.each(FEE_API_CLIENTS)(
+  '%s fetchFeeRates preserves the mempool fee path',
+  async (_, create, url) => {
+    const estimates = { fastestFee: 3, halfHourFee: 2, hourFee: 1 };
+    const fetch = respond(estimates);
+
+    expect(await create().fetchFeeRates()).toEqual(estimates);
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(url);
+  }
+);
 
 test('fetchDeposit reads the deposit at txid and vout', async () => {
   const fetch = respond({ status: 'confirmed' });
