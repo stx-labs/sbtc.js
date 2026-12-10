@@ -1,0 +1,17 @@
+name: Smoke-test package entry points
+description: Load the built package as CommonJS and ESM on supported Node.js baselines.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version: '20.19'
+        package-manager-cache: false
+    - run: node -e "require('sbtc')" && node --input-type=module -e "await import('sbtc')"
+      shell: bash
+    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version: '22.12'
+        package-manager-cache: false
+    - run: node -e "require('sbtc')" && node --input-type=module -e "await import('sbtc')"
+      shell: bash

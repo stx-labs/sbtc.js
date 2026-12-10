@@ -15,6 +15,7 @@
     "prepare": "husky .github/.husky",
     "version": "changeset version && npm install --package-lock-only --ignore-scripts",
     "lint": "oxlint src tests && oxfmt --check src tests",
+    "check": "npm run lint && npm run typecheck && npm test && npm run build && npm run test:dist",
     "format": "oxfmt src tests"
   },
   "dependencies": {
