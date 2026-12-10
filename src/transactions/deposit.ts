@@ -12,6 +12,8 @@ import {
   stacksAddressBytes,
 } from '../utils';
 
+const SCHNORR_SIGNATURE_SIZE = 64;
+
 export const DEFAULT_RECLAIM_LOCK_TIME = 950;
 export const DEFAULT_MAX_SIGNER_FEE = 80_000;
 
@@ -43,9 +45,20 @@ export function buildSbtcDepositScript(opts: {
 }
 
 export function buildSbtcReclaimScript(opts: {
+  /** Relative reclaim delay in Bitcoin blocks, an integer from 0 to 65_535. */
   reclaimLockTime: number;
+  /** Reclaim public key (32-byte x-only Schnorr key). */
   reclaimPublicKey: string;
 }) {
+  // sBTC V1 accepts block delays, not CSV flags or ignored high bits.
+  if (
+    !Number.isInteger(opts.reclaimLockTime) ||
+    opts.reclaimLockTime < 0 ||
+    opts.reclaimLockTime > 65_535
+  ) {
+    throw new RangeError('Reclaim lock time must be an integer between 0 and 65535 Bitcoin blocks');
+  }
+
   const reclaimLockTime =
     opts.reclaimLockTime <= 16
       ? opts.reclaimLockTime // number if can be encoded as a OP_<n>
@@ -115,7 +128,9 @@ export function buildSbtcDepositTr(opts: // | {
   stacksAddress: string;
   signersPublicKey: string;
   maxSignerFee: number;
+  /** Relative reclaim delay in Bitcoin blocks, an integer from 0 to 65_535. */
   reclaimLockTime: number;
+  /** Reclaim public key (32-byte x-only Schnorr key). */
   reclaimPublicKey: string;
 }): {
   depositScript: string;
@@ -167,9 +182,12 @@ export function buildSbtcReclaimTx({
   signersPublicKey: string;
   /** The max signer fee (needed to reconstruct the deposit tx), defaults to 80_000 */
   maxSignerFee?: number;
-  /** The lock time (needed to reconstruct the deposit tx), defaults to 12 */
+  /**
+   * Relative reclaim delay in Bitcoin blocks, an integer from 0 to 65_535 (default: 950).
+   * Must match the delay used to create the original deposit.
+   */
   reclaimLockTime?: number;
-  /** The reclaim public key (schnorr; to reconstruct the deposit tx AND sign the reclaim tx) */
+  /** Reclaim public key (32-byte x-only Schnorr key); must match the original deposit. */
   reclaimPublicKey: string;
 
   // disable raw mode for now, since we need additional stuff anyway
@@ -216,11 +234,14 @@ export function buildSbtcReclaimTx({
   if (type === 'p2a') throw new Error('Unknown witness program');
   tx.addOutputAddress(bitcoinAddress, BigInt(amountSats), network);
 
-  // hardcoded `tx.vsize` for this tx structure
-  // we don't need additional inputs, since we're only spending one well-funded input (deposit)
-  const VSIZE = 126;
-
-  const fee = BigInt(Math.ceil(VSIZE * feeRate));
+  const witness = btc.RawWitness.encode([
+    new Uint8Array(SCHNORR_SIGNATURE_SIZE), // SIGHASH_DEFAULT: no sighash byte.
+    reclaimTapLeaf[1].slice(0, -1), // Exclude the leaf-version byte.
+    btc.TaprootControlBlock.encode(reclaimTapLeaf[0]),
+  ]);
+  const weight = tx.unsignedTx.length * 4 + 2 + witness.length;
+  const vsize = Math.ceil(weight / 4);
+  const fee = BigInt(Math.ceil(vsize * feeRate));
   if (fee > BigInt(amountSats)) throw new Error('Fee is higher than reclaim amount');
 
   tx.updateOutput(0, { amount: BigInt(amountSats) - fee });
@@ -242,9 +263,9 @@ export function buildSbtcDepositAddress({
   signersPublicKey: string;
   /** The max signer fee (needed to reconstruct the deposit tx), defaults to 80_000 */
   maxSignerFee?: number;
-  /** The lock time (needed to reconstruct the deposit tx), defaults to 12 */
+  /** Relative reclaim delay in Bitcoin blocks, an integer from 0 to 65_535 (default: 950). */
   reclaimLockTime?: number;
-  /** The reclaim public key (schnorr; to reconstruct the deposit tx AND sign the reclaim tx) */
+  /** Reclaim public key (32-byte x-only Schnorr key). */
   reclaimPublicKey: string;
 }) {
   const tr = buildSbtcDepositTr({
@@ -278,7 +299,9 @@ export function buildSbtcDepositTx({
   /** Aggregated (schnorr) public key of all signers */
   signersPublicKey: string;
   maxSignerFee: number;
+  /** Relative reclaim delay in Bitcoin blocks, an integer from 0 to 65_535. */
   reclaimLockTime: number;
+  /** Reclaim public key (32-byte x-only Schnorr key). */
   reclaimPublicKey: string;
 }) {
   const deposit = buildSbtcDepositAddress({
@@ -321,7 +344,7 @@ export async function sbtcDepositHelper({
   stacksAddress: string;
   /** Bitcoin change address */
   bitcoinChangeAddress: string;
-  /** Reclaim public key (schnorr) */
+  /** Reclaim public key (32-byte x-only Schnorr key). */
   reclaimPublicKey: string;
   /** Fee rate in sat/vbyte */
   feeRate: number;
@@ -346,7 +369,7 @@ export async function sbtcDepositHelper({
 
   /** Optional maximum fee to pay for the deposit transaction, defaults to 80_000 */
   maxSignerFee?: number;
-  /** Optional reclaim lock time, defaults to 6_000 */
+  /** Relative reclaim delay in Bitcoin blocks, an integer from 0 to 65_535 (default: 950). */
   reclaimLockTime?: number;
 
   /** Optional payment public key (currently only used for the default `utxoToSpendable.sh` implementation) */

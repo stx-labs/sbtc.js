@@ -100,7 +100,8 @@ test.each([...STACKS, CONTRACT])('stacksAddressBytes %s', address =>
   both(s => bytesToHex(s.stacksAddressBytes(address)))
 );
 
-describe.each([1, 16, 17, 50, 950, 65_535])('lock time %i', reclaimLockTime => {
+const LOCK_TIME_CASES = [1, 16, 17, 50, 950, 65_535] as const;
+describe.each(LOCK_TIME_CASES)('lock time %i', reclaimLockTime => {
   test('scripts', () =>
     both(s => ({
       deposit: bytesToHex(
@@ -128,8 +129,14 @@ describe.each([1, 16, 17, 50, 950, 65_535])('lock time %i', reclaimLockTime => {
       return { address, depositScript, reclaimScript, psbt: bytesToHex(transaction.toPSBT()) };
     })
   );
+});
 
-  test.each(networks)('reclaim tx on %s', network =>
+const UNCHANGED_RECLAIM_TX_CASES = ([17, 50, 950, 65_535] as const).flatMap(reclaimLockTime =>
+  networks.map(network => ({ reclaimLockTime, network }))
+);
+test.each(UNCHANGED_RECLAIM_TX_CASES)(
+  'reclaim tx with lock time $reclaimLockTime on $network matches sbtc@0.3.2',
+  ({ reclaimLockTime, network }) =>
     both(s => {
       const tx = s.buildSbtcReclaimTx({
         network: s[network],
@@ -145,8 +152,41 @@ describe.each([1, 16, 17, 50, 950, 65_535])('lock time %i', reclaimLockTime => {
       });
       return bytesToHex(tx.toPSBT());
     })
-  );
-});
+);
+
+const SHORT_LOCK_RECLAIM_FEE_CASES = [
+  [1, 'MAINNET', 378n, 375n],
+  [1, 'TESTNET', 378n, 375n],
+  [1, 'REGTEST', 378n, 375n],
+  [16, 'MAINNET', 378n, 375n],
+  [16, 'TESTNET', 378n, 375n],
+  [16, 'REGTEST', 378n, 375n],
+] as const;
+test.each(SHORT_LOCK_RECLAIM_FEE_CASES)(
+  'reclaim fee at lock time %i on %s',
+  (reclaimLockTime, network, legacyFee, correctedFee) => {
+    const build = (s: Sbtc) =>
+      s.buildSbtcReclaimTx({
+        network: s[network],
+        amountSats: 100_000,
+        bitcoinAddress: btc.p2wpkh(new Uint8Array(33).fill(2), s[network]).address!,
+        stacksAddress: STACKS[1],
+        signersPublicKey: SIGNERS,
+        reclaimLockTime,
+        reclaimPublicKey: RECLAIM,
+        txid: TXID,
+        vout: 1,
+        feeRate: 3,
+      });
+    expectReclaimFeeChange(
+      build(current),
+      () => build(published as unknown as Sbtc),
+      100_000n,
+      legacyFee,
+      correctedFee
+    );
+  }
+);
 
 test('defaults for network, vout, max signer fee and lock time', () =>
   both(s => ({
@@ -191,10 +231,37 @@ const reclaim = (s: Sbtc, override: object) =>
     ...override,
   });
 
+function expectInvalidReclaimLockTime(build: () => unknown) {
+  expect(build).toThrowError(RangeError);
+  expect(build).toThrowError(
+    /^Reclaim lock time must be an integer between 0 and 65535 Bitcoin blocks$/
+  );
+}
+
+function expectReclaimFeeChange(
+  tx: ReturnType<Sbtc['buildSbtcReclaimTx']>,
+  buildPublished: () => ReturnType<Sbtc['buildSbtcReclaimTx']>,
+  amountSats: bigint,
+  legacyFee: bigint,
+  correctedFee: bigint
+) {
+  expect(buildPublished().fee).toBe(legacyFee);
+  expect(tx.fee).toBe(correctedFee);
+  // Backwards compatibility: all non-fee transaction fields must still match published 0.3.2.
+  const expected = buildPublished();
+  expected.updateOutput(0, { amount: amountSats - correctedFee });
+  expect(bytesToHex(tx.toPSBT())).toBe(bytesToHex(expected.toPSBT()));
+  return expected;
+}
+
+function signedReclaim(tx: ReturnType<Sbtc['buildSbtcReclaimTx']>) {
+  tx.sign(privateKey, undefined, new Uint8Array(32));
+  tx.finalize();
+  return { hex: tx.hex, id: tx.id, vsize: tx.vsize, weight: tx.weight, fee: tx.fee };
+}
+
 test.each([
   ['to p2wpkh', {}],
-  ['to p2tr', { bitcoinAddress: P2TR }],
-  ['to p2sh', { bitcoinAddress: P2SH }],
   ['fee equal to amount', { amountSats: 378 }],
 ])('signed reclaim tx: %s', (_, override) =>
   both(s => {
@@ -203,6 +270,27 @@ test.each([
     tx.finalize();
     return tx.hex;
   })
+);
+
+const SIGNED_RECLAIM_FEE_CASES = [
+  ['to p2tr', { bitcoinAddress: P2TR }, 378n, 414n, 550, 138],
+  ['to p2sh', { bitcoinAddress: P2SH }, 378n, 381n, 506, 127],
+] as const;
+test.each(SIGNED_RECLAIM_FEE_CASES)(
+  'signed reclaim fee: %s',
+  (_, override, legacyFee, correctedFee, weight, vsize) => {
+    const tx = reclaim(current, override);
+    const expected = expectReclaimFeeChange(
+      tx,
+      () => reclaim(published as unknown as Sbtc, override),
+      100_000n,
+      legacyFee,
+      correctedFee
+    );
+    const result = signedReclaim(tx);
+    expect(result).toStrictEqual(signedReclaim(expected));
+    expect(result).toMatchObject({ weight, vsize, fee: correctedFee });
+  }
 );
 
 test.each([
@@ -467,21 +555,7 @@ test.each([
   })
 );
 
-const LOCK_TIME_BOUNDARY_CASES = [
-  0,
-  127,
-  128,
-  255,
-  256,
-  32_767,
-  32_768,
-  65_536,
-  8_388_607,
-  8_388_608,
-  2 ** 31 - 1,
-  2 ** 31,
-  2 ** 32 - 1,
-] as const;
+const LOCK_TIME_BOUNDARY_CASES = [127, 128, 255, 256, 32_767, 32_768] as const;
 test.each(LOCK_TIME_BOUNDARY_CASES)('lock time boundary %i', reclaimLockTime =>
   both(s => {
     const tr = s.buildSbtcDepositTr({
@@ -504,6 +578,156 @@ test.each(LOCK_TIME_BOUNDARY_CASES)('lock time boundary %i', reclaimLockTime =>
       hex: tx.hex,
     };
   })
+);
+
+const LOCK_TIME_FEE_BOUNDARY_CASES = [[0, 378n, 375n, 500, 125]] as const;
+test.each(LOCK_TIME_FEE_BOUNDARY_CASES)(
+  'lock time fee boundary %i',
+  (reclaimLockTime, legacyFee, correctedFee, weight, vsize) => {
+    const opts = {
+      network: current.REGTEST,
+      stacksAddress: STACKS[1],
+      signersPublicKey: SIGNERS,
+      maxSignerFee: current.DEFAULT_MAX_SIGNER_FEE,
+      reclaimLockTime,
+      reclaimPublicKey: bytesToHex(pubSchnorr(privateKey)),
+    };
+    const tr = current.buildSbtcDepositTr(opts);
+    const legacyTr = published.buildSbtcDepositTr(opts);
+    expect(tr.trOut.address).toBe(legacyTr.trOut.address);
+    expect(tr.trOut.script).toStrictEqual(legacyTr.trOut.script);
+    expect(tr.reclaimScript).toBe(legacyTr.reclaimScript);
+    const tx = reclaim(current, { reclaimLockTime });
+    const expected = expectReclaimFeeChange(
+      tx,
+      () => reclaim(published as unknown as Sbtc, { reclaimLockTime }),
+      100_000n,
+      legacyFee,
+      correctedFee
+    );
+    const result = signedReclaim(tx);
+    expect(result).toStrictEqual(signedReclaim(expected));
+    expect(result).toMatchObject({ weight, vsize, fee: correctedFee });
+  }
+);
+
+const REJECTED_LEGACY_LOCK_TIME_CASES = [
+  {
+    reclaimLockTime: 65_536,
+    prefix: '03000001',
+    address: 'bcrt1ptlh67xx4jp5n5020flys5tzw33jusgtpd2qnf5sz4t7emh56l2cq9w8hen',
+    psbtHash: '500bfa74ac03358ac290dae5b15bfab230bd4b252f68ac307e5d2e8e6c06bbcb',
+    signedHash: '41e3fb3ed16e3da904d300562df927003dcac995feb84a164f6e1affb3b80f4d',
+    weight: 503,
+    vsize: 126,
+  },
+  {
+    reclaimLockTime: 8_388_607,
+    prefix: '03ffff7f',
+    address: 'bcrt1p7ttgccq54k7rynkhapnmm6j7thm8znh53txe0xnttxhp6hmq3j4stfeqh0',
+    psbtHash: '979c20f7d1dcb97261b94acb3531feefbda035f77ae9c2c151043be7258dbc20',
+    signedHash: 'e6c9f375400b0384086cd75f19ad5fcfdec946b5ac0ac44064628746c5f3f883',
+    weight: 503,
+    vsize: 126,
+  },
+  {
+    reclaimLockTime: 8_388_608,
+    prefix: '0400008000',
+    address: 'bcrt1prysnal9ly9eeafd3eyl4dyyqt2j9m7w2x0z5vqapwd3sp456uw5q4n7d3n',
+    psbtHash: '9b21b693f2dbfecd17d5cf61c67237d65972e2a96d31c680a139addb11df54c5',
+    signedHash: '1f7e67cb060be3d7cee8c4a737320fd7c1157ef4717665adc46582f1c99d6d4d',
+    weight: 504,
+    vsize: 126,
+  },
+  {
+    reclaimLockTime: 2 ** 31 - 1,
+    prefix: '04ffffff7f',
+    address: 'bcrt1ptm8rn0hcqx03su934wle64qhht304sspg8lfm8wv9lp9d9nz8l7qxpvcdj',
+    psbtHash: '017f1b071721e3c4c45f5e7388b5d6005889f2bd20c1523a9e7fb0f0b0d52c84',
+    signedHash: '89f4ff232312c01b5735e588a35aa3acf006961709e71d109b2b2123d81b9a1d',
+    weight: 504,
+    vsize: 126,
+  },
+  {
+    reclaimLockTime: 2 ** 31,
+    prefix: '050000008000',
+    address: 'bcrt1p8w7wls6h85ngl4jy2szyyyp59p6cxtl0wgp95mugdzzrc4f86g3s7f6w78',
+    psbtHash: '3a4bfa18e06a31d5c9d687169b8da6910ebdf298be452b44071b29725152308c',
+    signedHash: '1f0c0501e471d3334e54844b693d7ed52a4e2d41e6d55383fb0df4d092ebb536',
+    weight: 505,
+    vsize: 127,
+  },
+  {
+    reclaimLockTime: 2 ** 32 - 1,
+    prefix: '05ffffffff00',
+    address: 'bcrt1peatxwn5g65pmvuempkctu0777tvh7vq842g96tu3m6thdu60ascsavps8t',
+    psbtHash: '0e6d2a7a57d640ff4c2a753b8ed12094094d8e1b3c1be22101b99dc22b3f96d3',
+    signedHash: '101902e651137f27b0cea5861d7cf27bcab29542d8be755aa7dd0b7b305aaf7b',
+    weight: 505,
+    vsize: 127,
+  },
+] as const;
+test.each(REJECTED_LEGACY_LOCK_TIME_CASES)(
+  'rejects legacy lock time $reclaimLockTime',
+  ({ reclaimLockTime, prefix, address, psbtHash, signedHash, weight, vsize }) => {
+    const opts = {
+      network: current.REGTEST,
+      stacksAddress: STACKS[1],
+      signersPublicKey: SIGNERS,
+      maxSignerFee: current.DEFAULT_MAX_SIGNER_FEE,
+      reclaimLockTime,
+      reclaimPublicKey: bytesToHex(pubSchnorr(privateKey)),
+      amountSats: 100_000,
+      bitcoinAddress: ADDRESS,
+      txid: TXID,
+      feeRate: 3,
+    };
+    const tr = published.buildSbtcDepositTr(opts);
+    expect(tr.reclaimScript).toBe(`${prefix}b27520${opts.reclaimPublicKey}ac`);
+    expect(tr.trOut.address).toBe(address);
+    expect(tr.trOut.script).toStrictEqual(
+      btc.OutScript.encode(btc.Address(current.REGTEST).decode(address))
+    );
+    const tx = reclaim(published as unknown as Sbtc, { reclaimLockTime });
+    expect(bytesToHex(sha256x2(tx.toPSBT()))).toBe(psbtHash);
+    tx.sign(privateKey, undefined, new Uint8Array(32));
+    tx.finalize();
+    expect(bytesToHex(sha256x2(hexToBytes(tx.hex)))).toBe(signedHash);
+    expect(tx.getInput(0).sequence).toBe(reclaimLockTime);
+    expect(tx.getOutput(0).amount).toBe(99_622n);
+    expect(tx.fee).toBe(378n);
+    expect(tx.weight).toBe(weight);
+    expect(tx.vsize).toBe(vsize);
+
+    expectInvalidReclaimLockTime(() => current.buildSbtcReclaimScript(opts));
+    expectInvalidReclaimLockTime(() => current.buildSbtcDepositTr(opts));
+    expectInvalidReclaimLockTime(() => current.buildSbtcDepositAddress(opts));
+    expectInvalidReclaimLockTime(() => current.buildSbtcDepositTx(opts));
+    expectInvalidReclaimLockTime(() => current.buildSbtcReclaimTx(opts));
+  }
+);
+
+const LEGACY_RECLAIM_SCRIPT_CASES = [
+  [-1, '0181'],
+  [1.5, '51'],
+] as const;
+test.each(LEGACY_RECLAIM_SCRIPT_CASES)(
+  'published lock time %s encodes as %s, current rejects',
+  (reclaimLockTime, prefix) => {
+    const opts = {
+      network: current.REGTEST,
+      stacksAddress: STACKS[1],
+      signersPublicKey: SIGNERS,
+      maxSignerFee: current.DEFAULT_MAX_SIGNER_FEE,
+      reclaimLockTime,
+      reclaimPublicKey: bytesToHex(pubSchnorr(privateKey)),
+    };
+    const script = `${prefix}b27520${opts.reclaimPublicKey}ac`;
+    expect(bytesToHex(published.buildSbtcReclaimScript(opts))).toBe(script);
+    expect(published.buildSbtcDepositAddress(opts).reclaimScript).toBe(script);
+    expectInvalidReclaimLockTime(() => current.buildSbtcReclaimScript(opts));
+    expectInvalidReclaimLockTime(() => current.buildSbtcDepositAddress(opts));
+  }
 );
 
 const depositTx = (s: Sbtc, override: object) =>
@@ -592,14 +816,52 @@ const DESTINATION_CASES = networks.flatMap(network =>
   Object.keys(destinations(current.REGTEST)).map(type => [network, type] as const)
 );
 
-test.each(DESTINATION_CASES)('signed reclaim tx on %s to %s', (network, type) =>
-  both(s => {
-    const bitcoinAddress = destinations(s[network])[type as 'p2tr'];
-    const tx = reclaim(s, { network: s[network], bitcoinAddress, amountSats: 546n, feeRate: 1 });
-    tx.sign(privateKey, undefined, new Uint8Array(32));
-    tx.finalize();
-    return { hex: tx.hex, id: tx.id, vsize: tx.vsize, weight: tx.weight, fee: tx.fee };
-  })
+test.each(DESTINATION_CASES.filter(([, type]) => type === 'p2wpkh'))(
+  'signed reclaim tx on %s to %s',
+  (network, type) =>
+    both(s => {
+      const bitcoinAddress = destinations(s[network])[type as 'p2tr'];
+      const tx = reclaim(s, { network: s[network], bitcoinAddress, amountSats: 546n, feeRate: 1 });
+      tx.sign(privateKey, undefined, new Uint8Array(32));
+      tx.finalize();
+      return { hex: tx.hex, id: tx.id, vsize: tx.vsize, weight: tx.weight, fee: tx.fee };
+    })
+);
+
+const RECLAIM_DESTINATION_FEE_CASES = networks.flatMap(network =>
+  (
+    [
+      ['p2pkh', 126n, 129n, 514, 129],
+      ['p2sh', 126n, 127n, 506, 127],
+      ['p2wsh', 126n, 138n, 550, 138],
+      ['p2tr', 126n, 138n, 550, 138],
+    ] as const
+  ).map(
+    ([type, legacyFee, correctedFee, weight, vsize]) =>
+      [network, type, legacyFee, correctedFee, weight, vsize] as const
+  )
+);
+test.each(RECLAIM_DESTINATION_FEE_CASES)(
+  'signed reclaim fee on %s to %s',
+  (network, type, legacyFee, correctedFee, weight, vsize) => {
+    const override = {
+      network: current[network],
+      bitcoinAddress: destinations(current[network])[type],
+      amountSats: 546n,
+      feeRate: 1,
+    };
+    const tx = reclaim(current, override);
+    const expected = expectReclaimFeeChange(
+      tx,
+      () => reclaim(published as unknown as Sbtc, override),
+      546n,
+      legacyFee,
+      correctedFee
+    );
+    const result = signedReclaim(tx);
+    expect(result).toStrictEqual(signedReclaim(expected));
+    expect(result).toMatchObject({ weight, vsize, fee: correctedFee });
+  }
 );
 
 test.each(DESTINATION_CASES)('sbtcDepositHelper on %s with %s change', (network, type) =>
@@ -624,14 +886,21 @@ const RECLAIM_TX_CASES = [
   ['negative fee rate', { feeRate: -1 }],
   ['vout 2^32 - 1', { vout: 2 ** 32 - 1 }],
   ['amount as bigint', { amountSats: 100_000n }],
-  [
-    'testnet address on regtest',
-    { bitcoinAddress: btc.p2pkh(publicKey, current.TESTNET).address! },
-  ],
 ] as const;
 test.each(RECLAIM_TX_CASES)('reclaim tx: %s', (_, override) =>
   both(s => bytesToHex(reclaim(s, override).toPSBT()))
 );
+
+test('reclaim fee: testnet address on regtest', () => {
+  const override = { bitcoinAddress: btc.p2pkh(publicKey, current.TESTNET).address! };
+  expectReclaimFeeChange(
+    reclaim(current, override),
+    () => reclaim(published as unknown as Sbtc, override),
+    100_000n,
+    378n,
+    387n
+  );
+});
 
 const RECLAIM_TX_THROW_CASES = [
   ['0x txid', { txid: '0x' + TXID }],
