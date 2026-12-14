@@ -6,7 +6,7 @@ sbtc 0.4.0 is the first release from the stx-labs/sbtc.js repository. For valid 
 
 Breaking changes:
 
-- sbtc 0.4.0 requires Node.js `>=20.19.0`. Older Node.js versions cannot `require('sbtc')`.
+- sbtc 0.4.0 requires Node.js `>=22.12.0`.
 - sbtc 0.4.0 depends on @scure/btc-signer `~2.4.1` and micro-packed `~0.11.1` (sbtc 0.3.2 used @scure/btc-signer 1.x and micro-packed 0.6). @scure/btc-signer changes transaction-building behaviour in minor releases, so sbtc accepts only patch updates and adopts each new minor in a tested sbtc release. If your code passes a `Transaction` to sbtc or receives one from sbtc, use @scure/btc-signer 2.4.x yourself: TypeScript rejects a `Transaction` from @scure/btc-signer 1.x, and two copies of @scure/btc-signer give mismatched types.
 - The package has an `exports` map. Only `sbtc` and `sbtc/package.json` resolve; deep imports such as `sbtc/dist/...` fail.
 - TypeScript older than 5.7 needs `skipLibCheck`. A CommonJS project (no `"type": "module"`) with `module: node16` also needs `skipLibCheck`: TypeScript reports error TS1479 in `sbtc/dist/index.d.cts`, because @scure/btc-signer 2.4.1 and micro-packed 0.11.1 are ES modules.

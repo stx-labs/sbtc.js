@@ -1,17 +1,18 @@
-name: Smoke-test package entry points
-description: Load the built package as CommonJS and ESM on supported Node.js baselines.
+name: Smoke-test the packed package
+description: Install the packed tarball and load it as CJS and ESM on the minimum Node.js.
 runs:
   using: composite
   steps:
     - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
       with:
-        node-version: '20.19'
-        package-manager-cache: false
-    - run: node -e "require('sbtc')" && node --input-type=module -e "await import('sbtc')"
-      shell: bash
-    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-      with:
         node-version: '22.12'
         package-manager-cache: false
-    - run: node -e "require('sbtc')" && node --input-type=module -e "await import('sbtc')"
-      shell: bash
+    - shell: bash
+      run: |
+        pack_dir=$(mktemp -d)
+        npm pack --ignore-scripts --pack-destination "$pack_dir" > /dev/null
+        cd "$(mktemp -d)"
+        npm init -y > /dev/null
+        npm install --ignore-scripts --no-audit --no-fund "$pack_dir"/*.tgz
+        node -e "require('sbtc')"
+        node --input-type=module -e "await import('sbtc')"
