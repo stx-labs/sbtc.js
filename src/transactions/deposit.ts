@@ -59,6 +59,10 @@ export function buildSbtcReclaimScript(opts: {
     throw new RangeError('Reclaim lock time must be an integer between 0 and 65535 Bitcoin blocks');
   }
 
+  return encodeReclaimScript(opts);
+}
+
+function encodeReclaimScript(opts: { reclaimLockTime: number; reclaimPublicKey: string }) {
   const reclaimLockTime =
     opts.reclaimLockTime <= 16
       ? opts.reclaimLockTime // number if can be encoded as a OP_<n>
@@ -76,16 +80,19 @@ export function buildSbtcReclaimScript(opts: {
   ]);
 }
 
-function _buildSbtcDepositTr_Opts(opts: {
-  network: BitcoinNetwork;
-  stacksAddress: string;
-  signersPublicKey: string;
-  maxSignerFee: number;
-  reclaimLockTime: number;
-  reclaimPublicKey: string;
-}) {
+function _buildSbtcDepositTr_Opts(
+  opts: {
+    network: BitcoinNetwork;
+    stacksAddress: string;
+    signersPublicKey: string;
+    maxSignerFee: number;
+    reclaimLockTime: number;
+    reclaimPublicKey: string;
+  },
+  buildReclaimScript = buildSbtcReclaimScript
+) {
   const deposit = buildSbtcDepositScript(opts);
-  const reclaim = buildSbtcReclaimScript(opts);
+  const reclaim = buildReclaimScript(opts);
 
   return {
     depositScript: bytesToHex(deposit),
@@ -184,7 +191,8 @@ export function buildSbtcReclaimTx({
   maxSignerFee?: number;
   /**
    * Relative reclaim delay in Bitcoin blocks, an integer from 0 to 65_535 (default: 950).
-   * Must match the delay used to create the original deposit.
+   * Must match the delay used to create the original deposit. Deposits made with sbtc <=0.3.2
+   * may use any unsigned 32-bit value.
    */
   reclaimLockTime?: number;
   /** Reclaim public key (32-byte x-only Schnorr key); must match the original deposit. */
@@ -203,14 +211,14 @@ export function buildSbtcReclaimTx({
   const tx = new btc.Transaction({ allowUnknownInputs: true, allowUnknownOutputs: true });
   if (tx.version !== 2) throw new Error('Transaction version must be == 2');
 
-  const deposit = buildSbtcDepositTr({
-    network,
-    stacksAddress,
-    signersPublicKey,
-    maxSignerFee,
-    reclaimLockTime,
-    reclaimPublicKey,
-  });
+  // sbtc <=0.3.2 committed any unsigned 32-bit CSV operand; reproduce it exactly.
+  if (!Number.isInteger(reclaimLockTime) || reclaimLockTime < 0 || reclaimLockTime > 0xffff_ffff) {
+    throw new RangeError('Reclaim lock time must be an unsigned 32-bit integer');
+  }
+  const deposit = _buildSbtcDepositTr_Opts(
+    { network, stacksAddress, signersPublicKey, maxSignerFee, reclaimLockTime, reclaimPublicKey },
+    encodeReclaimScript
+  );
 
   if (deposit.trOut.tapLeafScript?.length !== 2) throw new Error('Failed to build deposit taproot');
 

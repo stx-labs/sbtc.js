@@ -611,7 +611,7 @@ test.each(LOCK_TIME_FEE_BOUNDARY_CASES)(
   }
 );
 
-const REJECTED_LEGACY_LOCK_TIME_CASES = [
+const LEGACY_LOCK_TIME_CASES = [
   {
     reclaimLockTime: 65_536,
     prefix: '03000001',
@@ -667,8 +667,8 @@ const REJECTED_LEGACY_LOCK_TIME_CASES = [
     vsize: 127,
   },
 ] as const;
-test.each(REJECTED_LEGACY_LOCK_TIME_CASES)(
-  'rejects legacy lock time $reclaimLockTime',
+test.each(LEGACY_LOCK_TIME_CASES)(
+  'reclaims legacy lock time $reclaimLockTime',
   ({ reclaimLockTime, prefix, address, psbtHash, signedHash, weight, vsize }) => {
     const opts = {
       network: current.REGTEST,
@@ -688,22 +688,33 @@ test.each(REJECTED_LEGACY_LOCK_TIME_CASES)(
     expect(tr.trOut.script).toStrictEqual(
       btc.OutScript.encode(btc.Address(current.REGTEST).decode(address))
     );
-    const tx = reclaim(published as unknown as Sbtc, { reclaimLockTime });
-    expect(bytesToHex(sha256x2(tx.toPSBT()))).toBe(psbtHash);
-    tx.sign(privateKey, undefined, new Uint8Array(32));
-    tx.finalize();
-    expect(bytesToHex(sha256x2(hexToBytes(tx.hex)))).toBe(signedHash);
-    expect(tx.getInput(0).sequence).toBe(reclaimLockTime);
-    expect(tx.getOutput(0).amount).toBe(99_622n);
-    expect(tx.fee).toBe(378n);
-    expect(tx.weight).toBe(weight);
-    expect(tx.vsize).toBe(vsize);
+    const legacy = reclaim(published as unknown as Sbtc, { reclaimLockTime });
+    expect(bytesToHex(sha256x2(legacy.toPSBT()))).toBe(psbtHash);
+    legacy.sign(privateKey, undefined, new Uint8Array(32));
+    legacy.finalize();
+    expect(bytesToHex(sha256x2(hexToBytes(legacy.hex)))).toBe(signedHash);
+    expect(legacy.getInput(0).sequence).toBe(reclaimLockTime);
+    expect(legacy.getOutput(0).amount).toBe(99_622n);
+    expect(legacy.fee).toBe(378n);
+    expect(legacy.weight).toBe(weight);
+    expect(legacy.vsize).toBe(vsize);
 
+    // New deposits are strict, but existing deposits must stay reclaimable.
     expectInvalidReclaimLockTime(() => current.buildSbtcReclaimScript(opts));
     expectInvalidReclaimLockTime(() => current.buildSbtcDepositTr(opts));
     expectInvalidReclaimLockTime(() => current.buildSbtcDepositAddress(opts));
     expectInvalidReclaimLockTime(() => current.buildSbtcDepositTx(opts));
-    expectInvalidReclaimLockTime(() => current.buildSbtcReclaimTx(opts));
+    const tx = reclaim(current, { reclaimLockTime });
+    const expected = expectReclaimFeeChange(
+      tx,
+      () => reclaim(published as unknown as Sbtc, { reclaimLockTime }),
+      100_000n,
+      378n,
+      BigInt(vsize * 3)
+    );
+    expect(tx.getInput(0).sequence).toBe(reclaimLockTime);
+    expect(signedReclaim(tx)).toStrictEqual(signedReclaim(expected));
+    expect(tx.weight).toBe(weight);
   }
 );
 

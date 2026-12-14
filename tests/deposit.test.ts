@@ -62,10 +62,6 @@ const LOCK_TIME_CONSTRUCTORS = [
     'buildSbtcDepositTx',
     (reclaimLockTime: number) => buildSbtcDepositTx({ ...LOCK_TIME_OPTIONS, reclaimLockTime }),
   ],
-  [
-    'buildSbtcReclaimTx',
-    (reclaimLockTime: number) => buildSbtcReclaimTx({ ...LOCK_TIME_OPTIONS, reclaimLockTime }),
-  ],
 ] as const;
 describe.each(LOCK_TIME_CONSTRUCTORS)('%s lock time', (_, build) => {
   const INVALID_LOCK_TIME_CASES = [
@@ -101,6 +97,50 @@ describe.each(LOCK_TIME_CONSTRUCTORS)('%s lock time', (_, build) => {
     expect(() => build(reclaimLockTime)).not.toThrow();
   });
 });
+
+const reclaimTx = (reclaimLockTime: number) =>
+  buildSbtcReclaimTx({ ...LOCK_TIME_OPTIONS, reclaimLockTime });
+
+const INVALID_RECLAIM_TX_LOCK_TIME_CASES = [
+  -1,
+  -0.5,
+  0.5,
+  1.5,
+  16.5,
+  NaN,
+  Infinity,
+  -Infinity,
+  2 ** 32,
+] as const;
+test.each(INVALID_RECLAIM_TX_LOCK_TIME_CASES)(
+  'buildSbtcReclaimTx rejects lock time %s',
+  reclaimLockTime => {
+    expect(() => reclaimTx(reclaimLockTime)).toThrowError(RangeError);
+    expect(() => reclaimTx(reclaimLockTime)).toThrowError(
+      'Reclaim lock time must be an unsigned 32-bit integer'
+    );
+  }
+);
+
+// sbtc <=0.3.2 deposits may commit to any unsigned 32-bit CSV operand.
+const RECLAIM_TX_LOCK_TIME_CASES = [
+  [0, '00'],
+  [1, '51'],
+  [65_535, '03ffff00'],
+  [65_536, '03000001'],
+  [65_537, '03010001'],
+  [2 ** 22, '03000040'],
+  [2 ** 31, '050000008000'],
+  [2 ** 32 - 1, '05ffffffff00'],
+] as const;
+test.each(RECLAIM_TX_LOCK_TIME_CASES)(
+  'buildSbtcReclaimTx reproduces lock time %i as %s',
+  (reclaimLockTime, prefix) => {
+    const input = reclaimTx(reclaimLockTime).getInput(0);
+    expect(input.sequence).toBe(reclaimLockTime);
+    expect(bytesToHex(input.tapLeafScript![0][1])).toBe(`${prefix}b27520${publicKey}acc0`);
+  }
+);
 
 const RECLAIM_BLOCK_BOUNDARY_CASES = [
   [0, '00'],
