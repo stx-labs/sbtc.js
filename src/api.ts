@@ -5,11 +5,12 @@ import {
   BufferCV,
   Cl,
   ClarityValue,
-  SomeCV,
+  ResponseOkCV,
   UIntCV,
   fetchCallReadOnlyFunction,
 } from '@stacks/transactions';
 import { REGTEST } from './constants';
+import { parseContractReference } from './contract-reference';
 import { wrapLazyProxy } from './utils';
 import { hexToBytes } from '@stacks/common';
 
@@ -62,6 +63,14 @@ export type SbtcApiNotifyResponse = {
 };
 
 export interface BaseClientConfig {
+  /**
+   * sBTC deployer address (`ADDRESS`) or token contract identifier
+   * (`ADDRESS.contract-name`).
+   * Balance lookups append `.sbtc-token` to a bare address and otherwise use
+   * the supplied contract name. Signer lookups ignore any supplied contract
+   * name and read `sbtc-registry` at the deployer address.
+   * Invalid or noncanonical references reject before HTTP; inputs are not normalized.
+   */
   sbtcContract: string;
 
   btcApiUrl: string;
@@ -160,12 +169,14 @@ export class SbtcApiClient {
   }
 
   /**
+   * The override accepts a deployer address or contract identifier, like `sbtcContract`.
    * @deprecated Reads the V1 aggregate key from `sbtc-registry`. Mainnet has moved the peg wallet to a
    * protocol V2 signer key set, so this key no longer identifies the wallet that holds deposits there.
    */
   async fetchSignersPublicKey(contractAddress?: string): Promise<string> {
+    const { issuer } = parseContractReference(contractAddress ?? this.config.sbtcContract);
     const res = (await fetchCallReadOnlyFunction({
-      contractAddress: contractAddress ?? this.config.sbtcContract,
+      contractAddress: issuer,
       contractName: 'sbtc-registry',
       functionName: 'get-current-aggregate-pubkey',
       functionArgs: [],
@@ -177,6 +188,7 @@ export class SbtcApiClient {
   }
 
   /**
+   * The override accepts a deployer address or contract identifier, like `sbtcContract`.
    * @deprecated Derives the V1 aggregate-key address. Mainnet has moved the peg wallet to a protocol V2
    * signer key set, so on mainnet this is no longer the address of the signers' wallet.
    */
@@ -185,6 +197,7 @@ export class SbtcApiClient {
     return btc.p2tr(pub, undefined, REGTEST).address!;
   }
 
+  /** Requires a validated, qualified `issuer.contract-name` identifier. */
   async fetchCallReadOnly({
     contractAddress,
     functionName,
@@ -196,9 +209,11 @@ export class SbtcApiClient {
     args?: ClarityValue[];
     sender?: string;
   }) {
-    contractAddress = contractAddress.replace('.', '/');
+    const { issuer, contractName } = parseContractReference(contractAddress);
+    if (contractName === undefined)
+      throw new Error('Expected a qualified Stacks contract identifier');
     return await fetch(
-      `${this.config.stxApiUrl}/v2/contracts/call-read/${contractAddress}/${encodeURIComponent(
+      `${this.config.stxApiUrl}/v2/contracts/call-read/${issuer}/${contractName}/${encodeURIComponent(
         functionName
       )}`,
       {
@@ -225,11 +240,14 @@ export class SbtcApiClient {
   }
 
   async fetchSbtcBalance(stacksAddress: string) {
+    const { issuer, contractName = 'sbtc-token' } = parseContractReference(
+      this.config.sbtcContract
+    );
     const balance = (await this.fetchCallReadOnly({
-      contractAddress: this.config.sbtcContract,
+      contractAddress: `${issuer}.${contractName}`,
       functionName: 'get-balance',
       args: [Cl.address(stacksAddress)],
-    })) as SomeCV<UIntCV>;
+    })) as ResponseOkCV<UIntCV>;
 
     return balance?.value?.value ?? 0;
   }
@@ -246,9 +264,14 @@ export class SbtcApiClient {
     if (typeof param === 'string') return this.fetchDeposit({ txid: param, vout: 0 });
 
     const { txid, vout } = param;
-    return await fetch(`${this.config.sbtcApiUrl}/deposit/${txid}/${vout}`).then(
-      r => r.json() as Promise<SbtcApiNotifyResponse>
-    );
+    return await fetch(`${this.config.sbtcApiUrl}/deposit/${txid}/${vout}`).then(r => {
+      if (!r.ok) {
+        // A stalled cancellation must not delay the HTTP error.
+        void r.body?.cancel().catch(() => {});
+        throw new Error(`Failed to fetch deposit: HTTP ${r.status}`);
+      }
+      return r.json() as Promise<SbtcApiNotifyResponse>;
+    });
   }
 }
 
