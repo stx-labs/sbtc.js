@@ -211,6 +211,9 @@ export function buildSbtcReclaimTx({
     tapLeafScript: [reclaimTapLeaf],
   });
 
+  // Backwards compatibility: sbtc <=0.3.2 rejected pay-to-anchor
+  const { type } = btc.Address(network).decode(bitcoinAddress);
+  if (type === 'p2a') throw new Error('Unknown witness program');
   tx.addOutputAddress(bitcoinAddress, BigInt(amountSats), network);
 
   // hardcoded `tx.vsize` for this tx structure
@@ -370,6 +373,9 @@ export async function sbtcDepositHelper({
   const changeAfterAdditionalOutput =
     pay.changeSats - BigInt(Math.ceil(VSIZE_INPUT_P2WPKH * feeRate));
   if (changeAfterAdditionalOutput > dustMinimum(VSIZE_INPUT_P2WPKH, feeRate)) {
+    // Backwards compatibility: sbtc <=0.3.2 rejected pay-to-anchor
+    const { type } = btc.Address(network).decode(bitcoinChangeAddress);
+    if (type === 'p2a') throw new Error('Unknown witness program');
     txInfo.transaction.addOutputAddress(bitcoinChangeAddress, changeAfterAdditionalOutput, network);
   }
 

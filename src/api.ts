@@ -1,5 +1,5 @@
 import * as btc from '@scure/btc-signer';
-import { TransactionInput } from '@scure/btc-signer/psbt';
+import { TransactionInput } from '@scure/btc-signer/psbt.js';
 import { STACKS_DEVNET } from '@stacks/network';
 import {
   BufferCV,
@@ -140,6 +140,7 @@ export class SbtcApiClient {
       typeof transaction === 'string'
         ? btc.Transaction.fromRaw(hexToBytes(transaction))
         : transaction;
+    if (!tx.isFinal) throw new Error('Transaction is not finalized');
 
     return (await fetch(`${this.config.sbtcApiUrl}/deposit`, {
       method: 'POST',
