@@ -11,6 +11,7 @@ import {
   shUtxoToSpendable,
   stacksAddressBytes,
 } from '../utils';
+import { isValidReclaimLockTime } from '../internal/reclaim';
 
 const SCHNORR_SIGNATURE_SIZE = 64;
 
@@ -23,6 +24,7 @@ export const UNSPENDABLE_PUB = new Uint8Array([
   0x07, 0x8a, 0x5a, 0x0f, 0x28, 0xec, 0x96, 0xd5, 0x47, 0xbf, 0xee, 0x9a, 0xce, 0x80, 0x3a, 0xc0,
 ]);
 
+/** @deprecated For new V2 deposits, use `buildSbtcDepositScriptV2`. */
 export function buildSbtcDepositScript(opts: {
   maxSignerFee: number;
   stacksAddress: string;
@@ -50,12 +52,7 @@ export function buildSbtcReclaimScript(opts: {
   /** Reclaim public key (32-byte x-only Schnorr key). */
   reclaimPublicKey: string;
 }) {
-  // sBTC V1 accepts block delays, not CSV flags or ignored high bits.
-  if (
-    !Number.isInteger(opts.reclaimLockTime) ||
-    opts.reclaimLockTime < 0 ||
-    opts.reclaimLockTime > 65_535
-  ) {
+  if (!isValidReclaimLockTime(opts.reclaimLockTime)) {
     throw new RangeError('Reclaim lock time must be an integer between 0 and 65535 Bitcoin blocks');
   }
 
@@ -125,6 +122,7 @@ function _buildSbtcDepositTr_Opts(
 //   };
 // }
 
+/** @deprecated For new V2 deposits, use `buildSbtcDepositTrV2`. */
 export function buildSbtcDepositTr(opts: // | {
 //     network: BitcoinNetwork;
 //     depositScript: string;
@@ -166,6 +164,7 @@ export function buildSbtcDepositTr(opts: // | {
 //   return {};
 // }
 
+/** @deprecated For V2 deposits, use `buildSbtcReclaimTxV2`. Retain this builder for existing V1 deposits. */
 export function buildSbtcReclaimTx({
   network = MAINNET,
   amountSats,
@@ -257,6 +256,7 @@ export function buildSbtcReclaimTx({
   return tx;
 }
 
+/** @deprecated For new V2 deposits, use `buildSbtcDepositAddressV2`. */
 export function buildSbtcDepositAddress({
   network = MAINNET,
   stacksAddress,
@@ -292,6 +292,7 @@ export function buildSbtcDepositAddress({
   };
 }
 
+/** @deprecated For new V2 deposits, use `buildSbtcDepositTxV2`. */
 export function buildSbtcDepositTx({
   network = MAINNET,
   amountSats,
@@ -327,6 +328,7 @@ export function buildSbtcDepositTx({
   return { transaction: tx, ...deposit };
 }
 
+/** @deprecated For new V2 deposits, use `buildSbtcDepositAddressV2` with wallet-managed funding. */
 export async function sbtcDepositHelper({
   network = MAINNET,
   amountSats,
