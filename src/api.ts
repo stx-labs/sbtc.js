@@ -228,7 +228,7 @@ export class SbtcApiClient {
   async fetchDeposit(txid: string): Promise<SbtcApiNotifyResponse>;
   async fetchDeposit({
     txid,
-    vout = 0,
+    vout,
   }: {
     txid: string;
     vout: number;
