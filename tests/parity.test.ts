@@ -255,12 +255,7 @@ test.each([
   ['one sat short', [fund(50_120, 1)], { feeRate: 1 }, 'error'],
   ['pay-to-anchor change', [fund(90_000, 1)], { bitcoinChangeAddress: P2A }, 'error'],
   ['unsupported utxo script', [fund(90_000, 1, P2TR)], {}, 'error'],
-  [
-    'p2sh-p2wpkh utxo',
-    [fund(90_000, 1, P2SH)],
-    { paymentPublicKey: bytesToHex(publicKey) },
-    'ok',
-  ],
+  ['p2sh-p2wpkh utxo', [fund(90_000, 1, P2SH)], { paymentPublicKey: bytesToHex(publicKey) }, 'ok'],
   ['utxo at its fee is kept', [fund(68, 1), fund(80_000, 2)], { feeRate: 1 }, 'ok'],
   ['utxo below its fee is skipped', [fund(67, 1), fund(80_000, 2)], { feeRate: 1 }, 'ok'],
   [
@@ -298,7 +293,6 @@ test.each([
   vi.spyOn(console, 'warn').mockImplementation(() => {});
   return both(s => deposit(s, [...utxos], options), outcome);
 });
-
 
 test('fee and size helpers', () =>
   both(async s => {

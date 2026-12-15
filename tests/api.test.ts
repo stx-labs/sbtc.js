@@ -16,7 +16,9 @@ afterEach(() => vi.restoreAllMocks());
 function respond(body: unknown) {
   return vi
     .spyOn(globalThis, 'fetch')
-    .mockImplementation(async () => new Response(typeof body === 'string' ? body : JSON.stringify(body)));
+    .mockImplementation(
+      async () => new Response(typeof body === 'string' ? body : JSON.stringify(body))
+    );
 }
 
 test('default client configs', () => {
@@ -95,7 +97,9 @@ test('fetchDeposit reads the deposit at txid and vout', async () => {
   const fetch = respond({ status: 'confirmed' });
   const txid = 'ab'.repeat(32);
 
-  expect(await new SbtcApiClientMainnet().fetchDeposit({ txid, vout: 1 })).toEqual({ status: 'confirmed' });
+  expect(await new SbtcApiClientMainnet().fetchDeposit({ txid, vout: 1 })).toEqual({
+    status: 'confirmed',
+  });
   expect(fetch).toHaveBeenCalledWith(`https://sbtc-emily.com/deposit/${txid}/1`);
 });
 
@@ -103,7 +107,9 @@ test('fetchSbtcBalance calls the deployer address without a contract name', asyn
   const fetch = respond('No such file or directory');
 
   // Pins sbtc 0.3.2, which calls the wrong contract and parses the 404 page.
-  await expect(new SbtcApiClientMainnet().fetchSbtcBalance('SP000000000000000000002Q6VF78')).rejects.toThrow(SyntaxError);
+  await expect(
+    new SbtcApiClientMainnet().fetchSbtcBalance('SP000000000000000000002Q6VF78')
+  ).rejects.toThrow(SyntaxError);
   expect(fetch).toHaveBeenCalledWith(
     'https://api.hiro.so/v2/contracts/call-read/SM3VDXK3WZZSA84XXFKAFAF15NNZX32CTSG82JFQ4/get-balance',
     expect.anything()
@@ -135,7 +141,12 @@ test.each([
   transaction.sign(key);
   transaction.finalize();
 
-  await new SbtcApiClientTestnet().notifySbtc({ transaction: transaction.hex, depositScript, reclaimScript, vout });
+  await new SbtcApiClientTestnet().notifySbtc({
+    transaction: transaction.hex,
+    depositScript,
+    reclaimScript,
+    vout,
+  });
 
   expect(fetch).toHaveBeenCalledWith('https://beta.sbtc-emily.com/deposit', {
     method: 'POST',

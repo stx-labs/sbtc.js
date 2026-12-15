@@ -11,7 +11,9 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "build": "tsdown",
-    "test:dist": "SBTC_DIST=esm vitest run tests/parity.test.ts && SBTC_DIST=cjs vitest run tests/parity.test.ts && SBTC_DIST=umd vitest run tests/parity.test.ts"
+    "test:dist": "SBTC_DIST=esm vitest run tests/parity.test.ts && SBTC_DIST=cjs vitest run tests/parity.test.ts && SBTC_DIST=umd vitest run tests/parity.test.ts",
+    "lint": "oxlint src tests && oxfmt --check src tests",
+    "format": "oxfmt src tests"
   },
   "dependencies": {
     "@scure/btc-signer": "~2.4.1",
@@ -23,6 +25,8 @@
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
+    "oxfmt": "^0.79.0",
+    "oxlint": "^1.94.0",
     "sbtc-0.3.2": "npm:sbtc@0.3.2",
     "tsdown": "^0.23.7",
     "typescript": "^6.0.3",
