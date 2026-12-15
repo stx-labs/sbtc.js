@@ -1,7 +1,17 @@
 {
-  "extends": "../../tsconfig.json",
-  "include": ["src/**/*", "tests/**/*"],
-  "typedocOptions": {
-    "entryPoints": ["src/index.ts"]
-  }
+  "compilerOptions": {
+    "target": "ES2020",
+    "module": "CommonJS",
+    "moduleResolution": "node",
+    "lib": ["dom", "esnext"],
+    "noEmit": true,
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true
+  },
+  "include": ["src/**/*", "tests/**/*"]
 }
