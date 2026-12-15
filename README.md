@@ -255,7 +255,7 @@ const result = await client.fetchCallReadOnly({
 | `utxos`                | UTXOs to "fund" the transaction                                                                 | `UtxoWithTx[]`       | —                                                          |
 | `reclaimPublicKey`     | Public key (schnorr, x-only) for reclaiming failed deposits                                     | `string`             | —                                                          |
 |                        |                                                                                                 |                      |                                                            |
-| `reclaimLockTime`      | Optional reclaim lock time                                                                      | `number`             | `950`                                                      |
+| `reclaimLockTime`      | Optional relative reclaim delay in Bitcoin blocks, an integer from 0 to 65,535                    | `number`             | `950`                                                      |
 | `maxSignerFee`         | Optional maximum fee to pay to signers for the sBTC mint                                        | `number`             | `80_000`                                                   |
 | `network`              | Optional Bitcoin network                                                                        | `BitcoinNetwork`     | `MAINNET`                                                  |
 | `utxoToSpendable`      | Optional function to convert p2wpk and p2sh utxos to spendable inputs                           | `Function`           | Best effort default implementation to make utxos spendable |
