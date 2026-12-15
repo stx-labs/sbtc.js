@@ -1,0 +1,258 @@
+{
+  "/v2/contracts/call-read/SN3R84XZYA63QS28932XQF3G1J8R9PC3W76P9CSQS/sbtc-registry/get-current-aggregate-pubkey": {
+    "status": 200,
+    "body": "{\"okay\":true,\"result\":\"0x02000000210248157362b0654badffbb627ce91c7eb352181069db33832e18f035fb58764ecf\"}"
+  },
+  "/v2/contracts/call-read/SN3R84XZYA63QS28932XQF3G1J8R9PC3W76P9CSQS/sbtc-token/get-name": {
+    "status": 200,
+    "body": "{\"okay\":true,\"result\":\"0x070d0000000473425443\"}"
+  },
+  "127.0.0.1:18442/wallet/depositor#sendtoaddress:[\"bcrt1p3edzvr7te8qw34x3jcyv9g2s86xatxt6t7zfwyse32v6yrgzalaslf7n2z\",0.1]": {
+    "status": 200,
+    "body": "{\"result\":\"4324019411699959f9a32cb5a43ad1fb79166b87f877b0793af552c03de40792\",\"error\":null,\"id\":null}\n"
+  },
+  "demo-cli deposit --amount 42000 --max-fee 20000 --lock-time 50": {
+    "status": 0,
+    "body": "deposit script: 1e0000000000004e20051ac893b9327dcf35a76e8abf8e7a6f18926e5feeea752048157362b0654badffbb627ce91c7eb352181069db33832e18f035fb58764ecfac\nreclaim script: 0132b275206c44dfe47941b0271c642c549d9a763afce7c6b0495c72f1a32c2f09898ea3dfac\nSigned transaction: 020000000001012a2c35681c0baac3d0922f17d800673931655e54072e31c90138868275d33aa30000000000000000000210a4000000000000225120a0426ae8719e3d4e13e524261914a5c7cf05da84aea176e05ce0f2cd10329608574d052a01000000160014089f46837de9502210e6c61af0f955905f9334530247304402203c3f3320c5f56a512e2fd393752c41328cda2377809e69764df8bb21acb50f9302205f4f26706aeca8666fd090a2a55232faf5c8e98802f9d5484bb98ffaf73008b4012103c9e55190eefd5d7f28e3e658d9e95059e7394b7b271753231a7c6cb586308f7800000000\nTransaction sent: 3dff965ffeeec2d13e7c598476031126c99242722749e9d14db3f825c60bb5b0\nDeposit request created: Deposit { amount: 42000, bitcoin_tx_output_index: 0, bitcoin_txid: \"3dff965ffeeec2d13e7c598476031126c99242722749e9d14db3f825c60bb5b0\", deposit_script: \"1e0000000000004e20051ac893b9327dcf35a76e8abf8e7a6f18926e5feeea752048157362b0654badffbb627ce91c7eb352181069db33832e18f035fb58764ecfac\", fulfillment: None, last_update_block_hash: \"5beb0b82f8cbd25f2ae47fa28070f7e68df82656ea6669c5db23c2ccfcd5f536\", last_update_height: 69, parameters: DepositParameters { lock_time: 50, max_fee: 20000 }, recipient: \"051ac893b9327dcf35a76e8abf8e7a6f18926e5feeea\", reclaim_script: \"0132b275206c44dfe47941b0271c642c549d9a763afce7c6b0495c72f1a32c2f09898ea3dfac\", replaced_by_tx: None, status: Pending, status_message: \"Just received deposit\" }\n"
+  },
+  "demo-cli info": {
+    "status": 0,
+    "body": "Deployer: SN3R84XZYA63QS28932XQF3G1J8R9PC3W76P9CSQS\nCurrent aggregate key: 0248157362b0654badffbb627ce91c7eb352181069db33832e18f035fb58764ecf\nSigners xonly pubkey: 48157362b0654badffbb627ce91c7eb352181069db33832e18f035fb58764ecf\nSigners regtest bitcoin address (for donation): bcrt1p3edzvr7te8qw34x3jcyv9g2s86xatxt6t7zfwyse32v6yrgzalaslf7n2z\nStacks address (for demo recipient): ST3497E9JFQ7KB9VEHAZRWYKF3296WQZEXBPXG193\n"
+  },
+  "deposit STGSJA8EMYDBAJDX6Z4ED8CWW071B6NB97SRAM1E > /address/bcrt1qpjlz9lkc744mlg3ln6zyka0wzvtec3hz520nhz": {
+    "status": 200,
+    "body": "{\"address\":\"bcrt1qpjlz9lkc744mlg3ln6zyka0wzvtec3hz520nhz\",\"chain_stats\":{\"funded_txo_count\":1,\"funded_txo_sum\":200000,\"spent_txo_count\":0,\"spent_txo_sum\":0,\"tx_count\":1},\"mempool_stats\":{\"funded_txo_count\":0,\"funded_txo_sum\":0,\"spent_txo_count\":0,\"spent_txo_sum\":0,\"tx_count\":0}}"
+  },
+  "deposit STGSJA8EMYDBAJDX6Z4ED8CWW071B6NB97SRAM1E > /address/bcrt1qpjlz9lkc744mlg3ln6zyka0wzvtec3hz520nhz/utxo": {
+    "status": 200,
+    "body": "[{\"txid\":\"825556c8a0837c1b19f969b18dfeff678c65f8b074f2d245f92d61e5bf64760f\",\"vout\":0,\"status\":{\"confirmed\":true,\"block_height\":242,\"block_hash\":\"7b86791c09c151f76c97f38b87adb1f18c09076420f516cfb84f0f22b88aeaaf\",\"block_time\":1795692925},\"value\":200000}]"
+  },
+  "deposit STGSJA8EMYDBAJDX6Z4ED8CWW071B6NB97SRAM1E > /deposit": {
+    "status": 201,
+    "body": "{\"bitcoinTxid\":\"0602fe28587dbd1d3eba17ad05e989ac2f3938edf0fa9a5b4d46458e00e5c58d\",\"bitcoinTxOutputIndex\":0,\"recipient\":\"051a2199290ea79ab549bd37c8e6a19ce00e159aab49\",\"amount\":100000,\"lastUpdateHeight\":71,\"lastUpdateBlockHash\":\"685eeb63b86267a70ce0f7ae3411874bdc080004876a5671f9528da6a7884e9c\",\"status\":\"pending\",\"statusMessage\":\"Just received deposit\",\"parameters\":{\"maxFee\":20000,\"lockTime\":950},\"reclaimScript\":\"02b603b275204d5f69d0162a1d2d05957eb6dfeb2f86637066220dc71ce7360e73685994c8b1ac\",\"depositScript\":\"1e0000000000004e20051a2199290ea79ab549bd37c8e6a19ce00e159aab49752048157362b0654badffbb627ce91c7eb352181069db33832e18f035fb58764ecfac\"}"
+  },
+  "deposit STGSJA8EMYDBAJDX6Z4ED8CWW071B6NB97SRAM1E > /deposit/0602fe28587dbd1d3eba17ad05e989ac2f3938edf0fa9a5b4d46458e00e5c58d/0": {
+    "status": 200,
+    "body": "{\"bitcoinTxid\":\"0602fe28587dbd1d3eba17ad05e989ac2f3938edf0fa9a5b4d46458e00e5c58d\",\"bitcoinTxOutputIndex\":0,\"recipient\":\"051a2199290ea79ab549bd37c8e6a19ce00e159aab49\",\"amount\":100000,\"lastUpdateHeight\":79,\"lastUpdateBlockHash\":\"f02e1c32ea83ecc40150861957818a6fb7247ad088e6c3d9423423bd79d86d50\",\"status\":\"confirmed\",\"statusMessage\":\"Included in block f02e1c32ea83ecc40150861957818a6fb7247ad088e6c3d9423423bd79d86d50\",\"parameters\":{\"maxFee\":20000,\"lockTime\":950},\"reclaimScript\":\"02b603b275204d5f69d0162a1d2d05957eb6dfeb2f86637066220dc71ce7360e73685994c8b1ac\",\"depositScript\":\"1e0000000000004e20051a2199290ea79ab549bd37c8e6a19ce00e159aab49752048157362b0654badffbb627ce91c7eb352181069db33832e18f035fb58764ecfac\",\"fulfillment\":{\"BitcoinTxid\":\"f085b7dc675569a3fdf5f7c5edcc704ec186de5087361e9ad7dec2b28a515338\",\"BitcoinTxIndex\":0,\"StacksTxid\":\"52f6b0761082bb1753cc16372d8c9a3b3762a9973f220357ad6a79675c95f469\",\"BitcoinBlockHash\":\"748fa668abfbf707ae98536096b012bdf01c9de4a57bdd5bd494c7f9e96eb1c5\",\"BitcoinBlockHeight\":244,\"BtcFee\":8333}}"
+  },
+  "deposit STGSJA8EMYDBAJDX6Z4ED8CWW071B6NB97SRAM1E > /tx": {
+    "status": 200,
+    "body": "0602fe28587dbd1d3eba17ad05e989ac2f3938edf0fa9a5b4d46458e00e5c58d"
+  },
+  "deposit STGSJA8EMYDBAJDX6Z4ED8CWW071B6NB97SRAM1E > /tx/825556c8a0837c1b19f969b18dfeff678c65f8b074f2d245f92d61e5bf64760f/hex": {
+    "status": 200,
+    "body": "0200000001aa143264c6aa93f64e245e08a061a613680d173369a92a48c26c9e534c79453b0000000000fdffffff02400d0300000000001600140cbe22fed8f56bbfa23f9e844b75ee13179c46e250c6022a010000001976a9143d1e685f20ed033dfafcda4ce0a91e37dfd5ceff88acf1000000"
+  },
+  "deposit STGSJA8EMYDBAJDX6Z4ED8CWW071B6NB97SRAM1E > /v2/contracts/call-read/SN3R84XZYA63QS28932XQF3G1J8R9PC3W76P9CSQS/sbtc-registry/get-current-aggregate-pubkey": {
+    "status": 200,
+    "body": "{\"okay\":true,\"result\":\"0x02000000210248157362b0654badffbb627ce91c7eb352181069db33832e18f035fb58764ecf\"}"
+  },
+  "deposit STGSJA8EMYDBAJDX6Z4ED8CWW071B6NB97SRAM1E > /v2/contracts/call-read/SN3R84XZYA63QS28932XQF3G1J8R9PC3W76P9CSQS/sbtc-token/get-balance": {
+    "status": 200,
+    "body": "{\"okay\":true,\"result\":\"0x070100000000000000000000000000000000\"}"
+  },
+  "deposit STGSJA8EMYDBAJDX6Z4ED8CWW071B6NB97SRAM1E > 127.0.0.1:18442/wallet/depositor#generatetoaddress:[1,\"bcrt1qezfmjvnaeu66wm52h7885mccjfh9lmh2v4kf8n\"]": {
+    "status": 200,
+    "body": "{\"result\":[\"7b86791c09c151f76c97f38b87adb1f18c09076420f516cfb84f0f22b88aeaaf\"],\"error\":null,\"id\":null}\n"
+  },
+  "deposit STGSJA8EMYDBAJDX6Z4ED8CWW071B6NB97SRAM1E > 127.0.0.1:18442/wallet/depositor#sendtoaddress:[\"bcrt1qpjlz9lkc744mlg3ln6zyka0wzvtec3hz520nhz\",0.002]": {
+    "status": 200,
+    "body": "{\"result\":\"825556c8a0837c1b19f969b18dfeff678c65f8b074f2d245f92d61e5bf64760f\",\"error\":null,\"id\":null}\n"
+  },
+  "deposit STGSJA8EMYDBAJDX6Z4ED8CWW071B6NB97SRAM1E after > /v2/contracts/call-read/SN3R84XZYA63QS28932XQF3G1J8R9PC3W76P9CSQS/sbtc-token/get-balance": {
+    "status": 200,
+    "body": "{\"okay\":true,\"result\":\"0x070100000000000000000000000000016613\"}"
+  },
+  "deposit STGSJA8EMYDBAJDX6Z4ED8CWW071B6NB97SRAM1E.sbtc-deposit-test > /address/bcrt1qpjlz9lkc744mlg3ln6zyka0wzvtec3hz520nhz": {
+    "status": 200,
+    "body": "{\"address\":\"bcrt1qpjlz9lkc744mlg3ln6zyka0wzvtec3hz520nhz\",\"chain_stats\":{\"funded_txo_count\":3,\"funded_txo_sum\":499811,\"spent_txo_count\":1,\"spent_txo_sum\":200000,\"tx_count\":3},\"mempool_stats\":{\"funded_txo_count\":0,\"funded_txo_sum\":0,\"spent_txo_count\":0,\"spent_txo_sum\":0,\"tx_count\":0}}"
+  },
+  "deposit STGSJA8EMYDBAJDX6Z4ED8CWW071B6NB97SRAM1E.sbtc-deposit-test > /address/bcrt1qpjlz9lkc744mlg3ln6zyka0wzvtec3hz520nhz/utxo": {
+    "status": 200,
+    "body": "[{\"txid\":\"0602fe28587dbd1d3eba17ad05e989ac2f3938edf0fa9a5b4d46458e00e5c58d\",\"vout\":1,\"status\":{\"confirmed\":true,\"block_height\":243,\"block_hash\":\"1a548a6694cc9313e7ed6e3b89c897d57b5653abe633ee21cf34e0a7997870a5\",\"block_time\":1795692934},\"value\":99811},{\"txid\":\"8a131f1084f50268fd4441b7922e75b718d1a034f6987597901360e394566664\",\"vout\":0,\"status\":{\"confirmed\":true,\"block_height\":245,\"block_hash\":\"74c4a466d0315e122bba007a103760c9f8f9dd16870c7621ec45ef1fd8ce2fd7\",\"block_time\":1795692960},\"value\":200000}]"
+  },
+  "deposit STGSJA8EMYDBAJDX6Z4ED8CWW071B6NB97SRAM1E.sbtc-deposit-test > /deposit": {
+    "status": 201,
+    "body": "{\"bitcoinTxid\":\"cc25cf41d968a5ac16fc431a7eefedad48c89aba6e51250dd8653d0048cdbb02\",\"bitcoinTxOutputIndex\":0,\"recipient\":\"061a2199290ea79ab549bd37c8e6a19ce00e159aab4911736274632d6465706f7369742d74657374\",\"amount\":100000,\"lastUpdateHeight\":83,\"lastUpdateBlockHash\":\"41357278a07dcaedf76bdaf659f18ba739cb21386a454763a3a468b8430e77c2\",\"status\":\"pending\",\"statusMessage\":\"Just received deposit\",\"parameters\":{\"maxFee\":20000,\"lockTime\":950},\"reclaimScript\":\"02b603b275204d5f69d0162a1d2d05957eb6dfeb2f86637066220dc71ce7360e73685994c8b1ac\",\"depositScript\":\"300000000000004e20061a2199290ea79ab549bd37c8e6a19ce00e159aab4911736274632d6465706f7369742d74657374752048157362b0654badffbb627ce91c7eb352181069db33832e18f035fb58764ecfac\"}"
+  },
+  "deposit STGSJA8EMYDBAJDX6Z4ED8CWW071B6NB97SRAM1E.sbtc-deposit-test > /deposit/cc25cf41d968a5ac16fc431a7eefedad48c89aba6e51250dd8653d0048cdbb02/0": {
+    "status": 200,
+    "body": "{\"bitcoinTxid\":\"cc25cf41d968a5ac16fc431a7eefedad48c89aba6e51250dd8653d0048cdbb02\",\"bitcoinTxOutputIndex\":0,\"recipient\":\"061a2199290ea79ab549bd37c8e6a19ce00e159aab4911736274632d6465706f7369742d74657374\",\"amount\":100000,\"lastUpdateHeight\":95,\"lastUpdateBlockHash\":\"abd1a96bab9a1fba7f963be56018f8d2dd69b4bdc302ef9584d8959fcb13cae7\",\"status\":\"confirmed\",\"statusMessage\":\"Included in block abd1a96bab9a1fba7f963be56018f8d2dd69b4bdc302ef9584d8959fcb13cae7\",\"parameters\":{\"maxFee\":20000,\"lockTime\":950},\"reclaimScript\":\"02b603b275204d5f69d0162a1d2d05957eb6dfeb2f86637066220dc71ce7360e73685994c8b1ac\",\"depositScript\":\"300000000000004e20061a2199290ea79ab549bd37c8e6a19ce00e159aab4911736274632d6465706f7369742d74657374752048157362b0654badffbb627ce91c7eb352181069db33832e18f035fb58764ecfac\",\"fulfillment\":{\"BitcoinTxid\":\"e3d1f3ec0790d85732a00b28d79ac691485c27c8e9b199cb92fb3ba4e84dbf91\",\"BitcoinTxIndex\":0,\"StacksTxid\":\"2ce939024188d1f72fc3aa92d164ffb34f982f22be8744d705a5358bfda28771\",\"BitcoinBlockHash\":\"16e8d72c653f9d677ed7c3451209d64b71b3ef8b1f961ee14424ed058552e193\",\"BitcoinBlockHeight\":248,\"BtcFee\":11957}}"
+  },
+  "deposit STGSJA8EMYDBAJDX6Z4ED8CWW071B6NB97SRAM1E.sbtc-deposit-test > /tx": {
+    "status": 200,
+    "body": "cc25cf41d968a5ac16fc431a7eefedad48c89aba6e51250dd8653d0048cdbb02"
+  },
+  "deposit STGSJA8EMYDBAJDX6Z4ED8CWW071B6NB97SRAM1E.sbtc-deposit-test > /tx/8a131f1084f50268fd4441b7922e75b718d1a034f6987597901360e394566664/hex": {
+    "status": 200,
+    "body": "0200000001b0b50bc625f8b34dd1e94927724292c92611037684597c3ed1c2eefe5f96ff3d0100000000fdffffff02400d0300000000001600140cbe22fed8f56bbfa23f9e844b75ee13179c46e2a721022a010000001976a9145366a9ffd235390d2fefd13723db6026cfd667b088ace3000000"
+  },
+  "deposit STGSJA8EMYDBAJDX6Z4ED8CWW071B6NB97SRAM1E.sbtc-deposit-test > /v2/contracts/call-read/SN3R84XZYA63QS28932XQF3G1J8R9PC3W76P9CSQS/sbtc-registry/get-current-aggregate-pubkey": {
+    "status": 200,
+    "body": "{\"okay\":true,\"result\":\"0x02000000210248157362b0654badffbb627ce91c7eb352181069db33832e18f035fb58764ecf\"}"
+  },
+  "deposit STGSJA8EMYDBAJDX6Z4ED8CWW071B6NB97SRAM1E.sbtc-deposit-test > /v2/contracts/call-read/SN3R84XZYA63QS28932XQF3G1J8R9PC3W76P9CSQS/sbtc-token/get-balance": {
+    "status": 200,
+    "body": "{\"okay\":true,\"result\":\"0x070100000000000000000000000000000000\"}"
+  },
+  "deposit STGSJA8EMYDBAJDX6Z4ED8CWW071B6NB97SRAM1E.sbtc-deposit-test > 127.0.0.1:18442/wallet/depositor#generatetoaddress:[1,\"bcrt1qezfmjvnaeu66wm52h7885mccjfh9lmh2v4kf8n\"]": {
+    "status": 200,
+    "body": "{\"result\":[\"74c4a466d0315e122bba007a103760c9f8f9dd16870c7621ec45ef1fd8ce2fd7\"],\"error\":null,\"id\":null}\n"
+  },
+  "deposit STGSJA8EMYDBAJDX6Z4ED8CWW071B6NB97SRAM1E.sbtc-deposit-test > 127.0.0.1:18442/wallet/depositor#sendtoaddress:[\"bcrt1qpjlz9lkc744mlg3ln6zyka0wzvtec3hz520nhz\",0.002]": {
+    "status": 200,
+    "body": "{\"result\":\"8a131f1084f50268fd4441b7922e75b718d1a034f6987597901360e394566664\",\"error\":null,\"id\":null}\n"
+  },
+  "deposit STGSJA8EMYDBAJDX6Z4ED8CWW071B6NB97SRAM1E.sbtc-deposit-test after > /v2/contracts/call-read/SN3R84XZYA63QS28932XQF3G1J8R9PC3W76P9CSQS/sbtc-token/get-balance": {
+    "status": 200,
+    "body": "{\"okay\":true,\"result\":\"0x0701000000000000000000000000000157eb\"}"
+  },
+  "emily > /address/bcrt1qpjlz9lkc744mlg3ln6zyka0wzvtec3hz520nhz/utxo": {
+    "status": 200,
+    "body": "[{\"txid\":\"b34d4d2a22d77c60c98badc64d6a3368791311a1d3aff35f1c8c36a8f9f76ae9\",\"vout\":1,\"status\":{\"confirmed\":true,\"block_height\":249,\"block_hash\":\"75c24f1e948a229a3956b5aabab5fb4cbc7a5b1cfa4907f5091d0ea3154a9909\",\"block_time\":1795693006},\"value\":100000},{\"txid\":\"cc25cf41d968a5ac16fc431a7eefedad48c89aba6e51250dd8653d0048cdbb02\",\"vout\":1,\"status\":{\"confirmed\":true,\"block_height\":247,\"block_hash\":\"2ac4cdfffb9fa56b47ea81814f6f872a42253727aff007493e4fcf2360b668f5\",\"block_time\":1795692979},\"value\":99811},{\"txid\":\"0602fe28587dbd1d3eba17ad05e989ac2f3938edf0fa9a5b4d46458e00e5c58d\",\"vout\":1,\"status\":{\"confirmed\":true,\"block_height\":243,\"block_hash\":\"1a548a6694cc9313e7ed6e3b89c897d57b5653abe633ee21cf34e0a7997870a5\",\"block_time\":1795692934},\"value\":99811}]"
+  },
+  "emily > /deposit": {
+    "status": 400,
+    "body": "{\"message\":\"HTTP request failed with status code 400 Bad Request: script is invalid, it is too short\"}"
+  },
+  "emily > /deposit/32d3a2458c14cd83c2e5f94cc3da37e23a8f99dcf80f69328495164fc6d02caa/0": {
+    "status": 404,
+    "body": "{\"message\":\"Resource not found\"}"
+  },
+  "emily > /tx/b34d4d2a22d77c60c98badc64d6a3368791311a1d3aff35f1c8c36a8f9f76ae9/hex": {
+    "status": 200,
+    "body": "0200000001340c5a9ec73ef140c5ca70068fd76efe25b98b1c744a4319789115b3bec9c4c30000000000fdffffff02ee4c042a010000001976a914be8d11b58df39b42eabddb16bd4f9afb029f134988aca0860100000000001600140cbe22fed8f56bbfa23f9e844b75ee13179c46e2bb000000"
+  },
+  "emily > /v2/contracts/call-read/SN3R84XZYA63QS28932XQF3G1J8R9PC3W76P9CSQS/sbtc-registry/get-current-aggregate-pubkey": {
+    "status": 200,
+    "body": "{\"okay\":true,\"result\":\"0x02000000210248157362b0654badffbb627ce91c7eb352181069db33832e18f035fb58764ecf\"}"
+  },
+  "emily > 127.0.0.1:18442/wallet/depositor#generatetoaddress:[1,\"bcrt1qezfmjvnaeu66wm52h7885mccjfh9lmh2v4kf8n\"]": {
+    "status": 200,
+    "body": "{\"result\":[\"75c24f1e948a229a3956b5aabab5fb4cbc7a5b1cfa4907f5091d0ea3154a9909\"],\"error\":null,\"id\":null}\n"
+  },
+  "emily > 127.0.0.1:18442/wallet/depositor#sendtoaddress:[\"bcrt1qpjlz9lkc744mlg3ln6zyka0wzvtec3hz520nhz\",0.001]": {
+    "status": 200,
+    "body": "{\"result\":\"b34d4d2a22d77c60c98badc64d6a3368791311a1d3aff35f1c8c36a8f9f76ae9\",\"error\":null,\"id\":null}\n"
+  },
+  "reclaim 16 > /address/bcrt1qpjlz9lkc744mlg3ln6zyka0wzvtec3hz520nhz/utxo": {
+    "status": 200,
+    "body": "[{\"txid\":\"11b1e65970a3f2c04e01ace446ff343565b260a4ed449efe1a0be2d33d101bf9\",\"vout\":1,\"status\":{\"confirmed\":true,\"block_height\":255,\"block_hash\":\"2a9dde613e15ad484db178d25662892f60949ef04bdccbfe3a13a11296f14d39\",\"block_time\":1795693016},\"value\":100000},{\"txid\":\"28e357c87f2f7bcebc9109092585d12b0e53bd91817cb7b3daa86439be8bbb8a\",\"vout\":0,\"status\":{\"confirmed\":true,\"block_height\":255,\"block_hash\":\"2a9dde613e15ad484db178d25662892f60949ef04bdccbfe3a13a11296f14d39\",\"block_time\":1795693016},\"value\":49874},{\"txid\":\"b34d4d2a22d77c60c98badc64d6a3368791311a1d3aff35f1c8c36a8f9f76ae9\",\"vout\":1,\"status\":{\"confirmed\":true,\"block_height\":249,\"block_hash\":\"75c24f1e948a229a3956b5aabab5fb4cbc7a5b1cfa4907f5091d0ea3154a9909\",\"block_time\":1795693006},\"value\":100000},{\"txid\":\"0602fe28587dbd1d3eba17ad05e989ac2f3938edf0fa9a5b4d46458e00e5c58d\",\"vout\":1,\"status\":{\"confirmed\":true,\"block_height\":243,\"block_hash\":\"1a548a6694cc9313e7ed6e3b89c897d57b5653abe633ee21cf34e0a7997870a5\",\"block_time\":1795692934},\"value\":99811},{\"txid\":\"cc25cf41d968a5ac16fc431a7eefedad48c89aba6e51250dd8653d0048cdbb02\",\"vout\":1,\"status\":{\"confirmed\":true,\"block_height\":247,\"block_hash\":\"2ac4cdfffb9fa56b47ea81814f6f872a42253727aff007493e4fcf2360b668f5\",\"block_time\":1795692979},\"value\":99811},{\"txid\":\"4ef94984fc29d4efea56b9345dc97f8d20f8d43dbf2f8d8de52665e55fe21c17\",\"vout\":1,\"status\":{\"confirmed\":true,\"block_height\":252,\"block_hash\":\"6eabb37bcee372dbd29f1b03010faf2eb210038d3f78664b54b9c5ae0db73f45\",\"block_time\":1795693016},\"value\":49811}]"
+  },
+  "reclaim 16 > /tx": {
+    "status": 200,
+    "body": "4d4b07525070395c8f568b79ab77a63ffc506645c1b806ad3a25c7b4fb7a0539"
+  },
+  "reclaim 16 > /tx/11b1e65970a3f2c04e01ace446ff343565b260a4ed449efe1a0be2d33d101bf9/hex": {
+    "status": 200,
+    "body": "020000000111709121340ddd33a89b063136e9cb87efd047d022c4ce4ac350c98f456bc1d40000000000fdffffff02ef530195000000001976a91497f8f294062e832db4b422b21784185ba24a3d5b88aca0860100000000001600140cbe22fed8f56bbfa23f9e844b75ee13179c46e2fe000000"
+  },
+  "reclaim 16 > 127.0.0.1:18442/wallet/depositor#generatetoaddress:[1,\"bcrt1qezfmjvnaeu66wm52h7885mccjfh9lmh2v4kf8n\"]": {
+    "status": 200,
+    "body": "{\"result\":[\"2a9dde613e15ad484db178d25662892f60949ef04bdccbfe3a13a11296f14d39\"],\"error\":null,\"id\":null}\n"
+  },
+  "reclaim 16 > 127.0.0.1:18442/wallet/depositor#generatetoaddress:[16,\"bcrt1qezfmjvnaeu66wm52h7885mccjfh9lmh2v4kf8n\"]": {
+    "status": 200,
+    "body": "{\"result\":[\"2671909db3626b8f6aba6867039a9bd4497b000ee9947b17781c55249836766f\",\"284f5e6b2241afe199363fda46e1eb4e88b26629c82bb71baac631571177d291\",\"0f32ef4a92010ed8e3101c4c1f35a50a404e254a88e8e7a0e987ac6e29c71083\",\"741f4301078b342d826958c1cc22b88bfd8330ad9836c755709a42159fb8a463\",\"7349596d85f291f500c785eb7a1dae109090e0bba60a258d3ccae87996b715c9\",\"7cf6a66ddfdc107983c898b331d3391c12dc8889737deedb8ed7a22b964a21d5\",\"1656d890532d810f80ac7042ec6017781acf2a9a1bfacfe1d050eb24eeab221c\",\"07eb56953fc6aa508037ecee58bdadcd7811ad9a14abf59b8716c3d84e3e6ecb\",\"30e0db43d58ea1eb073496338457353be4ffa0c6e84f7794f64af5e82dd89e96\",\"6e5437e7534fefb437d06c1fcb6f48c59f0bb41f1450b5f9124c3c94c7103aef\",\"3dfce9220ba488d8bd2f1f1a8fd0b49fca25edebd42cb166247bc500defec3ce\",\"30fce881c912b2deee3ab18bc5a282e9d72457a44d942596365a93875dc7bd26\",\"0e8f6c2573be79861464f69a0328b9ce494384d06cf69320b83e0a14ab7825c0\",\"6548f9a65f1ff5315e1fa906dc4d5eb319ac16b0b5dfa1b81c6e942af006c960\",\"3990dbf267d790bffa8bc192f3de622452c4bc4940c20f1153f10654ef0f87c1\",\"32e880cf761e4a1ddff56f185c9a5df1f8117102e0ef2b781827729758433738\"],\"error\":null,\"id\":null}\n"
+  },
+  "reclaim 16 > 127.0.0.1:18442/wallet/depositor#sendtoaddress:[\"bcrt1qpjlz9lkc744mlg3ln6zyka0wzvtec3hz520nhz\",0.001]": {
+    "status": 200,
+    "body": "{\"result\":\"11b1e65970a3f2c04e01ace446ff343565b260a4ed449efe1a0be2d33d101bf9\",\"error\":null,\"id\":null}\n"
+  },
+  "reclaim 16 > 127.0.0.1:18442/wallet/depositor#testmempoolaccept:[[\"0200000000010139057afbb4c7253aad06b8c1456650fc3fa677ab798b568f5c39705052074b4d00000000001000000001d2c20000000000001600140cbe22fed8f56bbfa23f9e844b75ee13179c46e20340705da1af69239ec79ef0157d96dc0e549d99260e7ea5466d6200d9cc6222ec13bbc569ccd24125017e2dc87d281dc95f8dc78f4f5f885a0c3c75e3e4e24703b12560b275204d5f69d0162a1d2d05957eb6dfeb2f86637066220dc71ce7360e73685994c8b1ac41c150929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac089d8edd8679ed9d683982797678a40fe9fd2c3af9d7970fb1e9d4a58b48c4a9a00000000\"]]": {
+    "status": 200,
+    "body": "{\"result\":[{\"txid\":\"7fdcc192d2f1b8b96189d840dffd62f6cc5c4cb3808f2a37cbc157f2d9d97f93\",\"wtxid\":\"233388366d84bd6504685e817aef8f509c78079c4938cc38e1cc6a81bf0693ee\",\"allowed\":false,\"reject-reason\":\"non-BIP68-final\"}],\"error\":null,\"id\":null}\n"
+  },
+  "reclaim 16 after > /tx": {
+    "status": 200,
+    "body": "7fdcc192d2f1b8b96189d840dffd62f6cc5c4cb3808f2a37cbc157f2d9d97f93"
+  },
+  "reclaim 17 > /address/bcrt1qpjlz9lkc744mlg3ln6zyka0wzvtec3hz520nhz/utxo": {
+    "status": 200,
+    "body": "[{\"txid\":\"4d4b07525070395c8f568b79ab77a63ffc506645c1b806ad3a25c7b4fb7a0539\",\"vout\":1,\"status\":{\"confirmed\":true,\"block_height\":256,\"block_hash\":\"2671909db3626b8f6aba6867039a9bd4497b000ee9947b17781c55249836766f\",\"block_time\":1795693021},\"value\":49811},{\"txid\":\"7fdcc192d2f1b8b96189d840dffd62f6cc5c4cb3808f2a37cbc157f2d9d97f93\",\"vout\":0,\"status\":{\"confirmed\":true,\"block_height\":272,\"block_hash\":\"747e4958ec03707231ccc6fa5bc875ad18df4904e9933d54c0e484eaf6e535bc\",\"block_time\":1795693023},\"value\":49874},{\"txid\":\"b34d4d2a22d77c60c98badc64d6a3368791311a1d3aff35f1c8c36a8f9f76ae9\",\"vout\":1,\"status\":{\"confirmed\":true,\"block_height\":249,\"block_hash\":\"75c24f1e948a229a3956b5aabab5fb4cbc7a5b1cfa4907f5091d0ea3154a9909\",\"block_time\":1795693006},\"value\":100000},{\"txid\":\"3b9ae7eb8bee32ee59fa10939e04584d9347d5cf616c140e09b2a6ae7f6bdb6c\",\"vout\":1,\"status\":{\"confirmed\":true,\"block_height\":272,\"block_hash\":\"747e4958ec03707231ccc6fa5bc875ad18df4904e9933d54c0e484eaf6e535bc\",\"block_time\":1795693023},\"value\":100000},{\"txid\":\"0602fe28587dbd1d3eba17ad05e989ac2f3938edf0fa9a5b4d46458e00e5c58d\",\"vout\":1,\"status\":{\"confirmed\":true,\"block_height\":243,\"block_hash\":\"1a548a6694cc9313e7ed6e3b89c897d57b5653abe633ee21cf34e0a7997870a5\",\"block_time\":1795692934},\"value\":99811},{\"txid\":\"cc25cf41d968a5ac16fc431a7eefedad48c89aba6e51250dd8653d0048cdbb02\",\"vout\":1,\"status\":{\"confirmed\":true,\"block_height\":247,\"block_hash\":\"2ac4cdfffb9fa56b47ea81814f6f872a42253727aff007493e4fcf2360b668f5\",\"block_time\":1795692979},\"value\":99811},{\"txid\":\"4ef94984fc29d4efea56b9345dc97f8d20f8d43dbf2f8d8de52665e55fe21c17\",\"vout\":1,\"status\":{\"confirmed\":true,\"block_height\":252,\"block_hash\":\"6eabb37bcee372dbd29f1b03010faf2eb210038d3f78664b54b9c5ae0db73f45\",\"block_time\":1795693016},\"value\":49811},{\"txid\":\"28e357c87f2f7bcebc9109092585d12b0e53bd91817cb7b3daa86439be8bbb8a\",\"vout\":0,\"status\":{\"confirmed\":true,\"block_height\":255,\"block_hash\":\"2a9dde613e15ad484db178d25662892f60949ef04bdccbfe3a13a11296f14d39\",\"block_time\":1795693016},\"value\":49874}]"
+  },
+  "reclaim 17 > /tx": {
+    "status": 200,
+    "body": "aacef6099d45b69b5fc9014eb114ecb704eeedce00b32785259f9ef072b35c2c"
+  },
+  "reclaim 17 > /tx/3b9ae7eb8bee32ee59fa10939e04584d9347d5cf616c140e09b2a6ae7f6bdb6c/hex": {
+    "status": 200,
+    "body": "02000000018b0cb2006cd7a66b06b1ec19e7c01f90cd46b497632b0458915bc15fef41b43c0000000000fdffffff02ef530195000000001976a914b06a277cdd3333879c7e4f1138a2dfdcaab271bd88aca0860100000000001600140cbe22fed8f56bbfa23f9e844b75ee13179c46e2af000000"
+  },
+  "reclaim 17 > 127.0.0.1:18442/wallet/depositor#generatetoaddress:[1,\"bcrt1qezfmjvnaeu66wm52h7885mccjfh9lmh2v4kf8n\"]": {
+    "status": 200,
+    "body": "{\"result\":[\"747e4958ec03707231ccc6fa5bc875ad18df4904e9933d54c0e484eaf6e535bc\"],\"error\":null,\"id\":null}\n"
+  },
+  "reclaim 17 > 127.0.0.1:18442/wallet/depositor#generatetoaddress:[17,\"bcrt1qezfmjvnaeu66wm52h7885mccjfh9lmh2v4kf8n\"]": {
+    "status": 200,
+    "body": "{\"result\":[\"6445cbf3c46a55ca32bd8513caeecb7f27fb2af039e647f8143034f71e3d0ba7\",\"1dff7aaa10befdeb6a12a0dc0187ee6b5baa646d4fc18959a20c1186bce10c6f\",\"33a541397654a7c38acb2ff0e677804b9b66a4f9ac164fa2a718cf4a4bba4e94\",\"3ca4fbba186b36a92c99ebe1db50b59ce8846125722a013e0c398c81a2fd824b\",\"2b7cd5e505528dc44c3f390199ee75aefe52bb428c5a2c20ce2cf51ad2bb471d\",\"6c42b71818cb9a7a6d048f62a496b934caa29c47a74e81a80dce6dec701d237d\",\"104d6fe6ca6700b83e4d7c0b5a78b9514b1f28c3a37b11ade28d195ad833daef\",\"66b32b463828d4eb92c13f3058dcc7afbbaba821b55b41c6748d2d7943b5b690\",\"70ae59e4f0a6b4650e6f65f09a235b164179cefbc4dac713dfc41a2808871915\",\"76695593b85a133a1c7bd88800160f27f2c7425eb77352fd7821635540ca48e3\",\"63d17904c37c7a3a67dd787977f68850a4f9ee66743b9e533632c297cc72b7b3\",\"043efb19fda1737ebd65584d478b225a80988338bcf79149a8d36eba88967e72\",\"73dd6aeab0e4378aa3f0e6c299cc44709d809fd159b5072f1a7306bfad7d5f02\",\"2843e592f1e04878754df6ce71f3761a0442b345c018cc5c7f7e444ce312a7aa\",\"2e58f7febafafa43cea02f2fb8c7d87aeb0726918afbe4f2e9456bab8a4bb45e\",\"0d8e4284aaebddfa3be2a1d0878518e9636bd80938d44c22137a41d7bdea15a3\",\"1f420cac92663d6e1cef665c6cd3e68160240049d408c81074333441961cb9db\"],\"error\":null,\"id\":null}\n"
+  },
+  "reclaim 17 > 127.0.0.1:18442/wallet/depositor#sendtoaddress:[\"bcrt1qpjlz9lkc744mlg3ln6zyka0wzvtec3hz520nhz\",0.001]": {
+    "status": 200,
+    "body": "{\"result\":\"3b9ae7eb8bee32ee59fa10939e04584d9347d5cf616c140e09b2a6ae7f6bdb6c\",\"error\":null,\"id\":null}\n"
+  },
+  "reclaim 17 > 127.0.0.1:18442/wallet/depositor#testmempoolaccept:[[\"020000000001012c5cb372f09e9f258527b300ceedee04b7ec14b14e01c95f9bb6459d09f6ceaa00000000001100000001d2c20000000000001600140cbe22fed8f56bbfa23f9e844b75ee13179c46e203407ac1a1687b789756131f06e808bfbb1fee1acb1e39f110786ec9bb05f56938fc2dc8e7ddb6b9419eea4386efca03ebbeebe65106d4f85f69f5ce69e27d39e584260111b275204d5f69d0162a1d2d05957eb6dfeb2f86637066220dc71ce7360e73685994c8b1ac41c050929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac089d8edd8679ed9d683982797678a40fe9fd2c3af9d7970fb1e9d4a58b48c4a9a00000000\"]]": {
+    "status": 200,
+    "body": "{\"result\":[{\"txid\":\"d08c858d3bdc5202958206b335702be6045038e3566491bc41bb0786eec3c4dd\",\"wtxid\":\"7d8f691fc253db235bcb7111857fe83dc7f80fbd405f31882f0b90940fb04f30\",\"allowed\":false,\"reject-reason\":\"non-BIP68-final\"}],\"error\":null,\"id\":null}\n"
+  },
+  "reclaim 17 after > /tx": {
+    "status": 200,
+    "body": "d08c858d3bdc5202958206b335702be6045038e3566491bc41bb0786eec3c4dd"
+  },
+  "reclaim 3 > /address/bcrt1qpjlz9lkc744mlg3ln6zyka0wzvtec3hz520nhz/utxo": {
+    "status": 200,
+    "body": "[{\"txid\":\"0602fe28587dbd1d3eba17ad05e989ac2f3938edf0fa9a5b4d46458e00e5c58d\",\"vout\":1,\"status\":{\"confirmed\":true,\"block_height\":243,\"block_hash\":\"1a548a6694cc9313e7ed6e3b89c897d57b5653abe633ee21cf34e0a7997870a5\",\"block_time\":1795692934},\"value\":99811},{\"txid\":\"cc25cf41d968a5ac16fc431a7eefedad48c89aba6e51250dd8653d0048cdbb02\",\"vout\":1,\"status\":{\"confirmed\":true,\"block_height\":247,\"block_hash\":\"2ac4cdfffb9fa56b47ea81814f6f872a42253727aff007493e4fcf2360b668f5\",\"block_time\":1795692979},\"value\":99811},{\"txid\":\"b34d4d2a22d77c60c98badc64d6a3368791311a1d3aff35f1c8c36a8f9f76ae9\",\"vout\":1,\"status\":{\"confirmed\":true,\"block_height\":249,\"block_hash\":\"75c24f1e948a229a3956b5aabab5fb4cbc7a5b1cfa4907f5091d0ea3154a9909\",\"block_time\":1795693006},\"value\":100000},{\"txid\":\"225d27e1e8b84b24a7104c3511d7f455b6a6c3e63a78dbdc3d2506a7475fd40b\",\"vout\":0,\"status\":{\"confirmed\":true,\"block_height\":251,\"block_hash\":\"2d4e78ebcccb987435f777f7d4260ea7314ccc4375787a17a4597b1ecce027f5\",\"block_time\":1795693011},\"value\":100000}]"
+  },
+  "reclaim 3 > /tx": {
+    "status": 200,
+    "body": "4ef94984fc29d4efea56b9345dc97f8d20f8d43dbf2f8d8de52665e55fe21c17"
+  },
+  "reclaim 3 > /tx/225d27e1e8b84b24a7104c3511d7f455b6a6c3e63a78dbdc3d2506a7475fd40b/hex": {
+    "status": 200,
+    "body": "02000000019ca9f37e4a54083d8325237b3f34f3f09f73f3a9972a7cb33be3d4b081da83740000000000fdffffff02a0860100000000001600140cbe22fed8f56bbfa23f9e844b75ee13179c46e2ef530195000000001976a914e1d20b004334b88e3edeb4891d0d8c9fc3b8972788acfa000000"
+  },
+  "reclaim 3 > 127.0.0.1:18442/wallet/depositor#generatetoaddress:[1,\"bcrt1qezfmjvnaeu66wm52h7885mccjfh9lmh2v4kf8n\"]": {
+    "status": 200,
+    "body": "{\"result\":[\"2d4e78ebcccb987435f777f7d4260ea7314ccc4375787a17a4597b1ecce027f5\"],\"error\":null,\"id\":null}\n"
+  },
+  "reclaim 3 > 127.0.0.1:18442/wallet/depositor#generatetoaddress:[3,\"bcrt1qezfmjvnaeu66wm52h7885mccjfh9lmh2v4kf8n\"]": {
+    "status": 200,
+    "body": "{\"result\":[\"6eabb37bcee372dbd29f1b03010faf2eb210038d3f78664b54b9c5ae0db73f45\",\"1c5d94edc064bd4dc443406ac3e7796920ae8585f3f69226740502503f99527b\",\"33c16b58dc440c3e25535b580f7ffe73ec31be2cb576679f0a5146078c94fa98\"],\"error\":null,\"id\":null}\n"
+  },
+  "reclaim 3 > 127.0.0.1:18442/wallet/depositor#sendtoaddress:[\"bcrt1qpjlz9lkc744mlg3ln6zyka0wzvtec3hz520nhz\",0.001]": {
+    "status": 200,
+    "body": "{\"result\":\"225d27e1e8b84b24a7104c3511d7f455b6a6c3e63a78dbdc3d2506a7475fd40b\",\"error\":null,\"id\":null}\n"
+  },
+  "reclaim 3 > 127.0.0.1:18442/wallet/depositor#testmempoolaccept:[[\"02000000000101171ce25fe56526e58d8d2fbf3dd4f8208d7fc95d34b956eaefd429fc8449f94e00000000000300000001d2c20000000000001600140cbe22fed8f56bbfa23f9e844b75ee13179c46e20340659ac88dfbac366bc28bee3c7c65b20dc3ba2487fde033915c2c6072410194506e25cb87c9991e5884831348780dc564998b83cd7abe4b86e98d3075d95fb8962553b275204d5f69d0162a1d2d05957eb6dfeb2f86637066220dc71ce7360e73685994c8b1ac41c150929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac089d8edd8679ed9d683982797678a40fe9fd2c3af9d7970fb1e9d4a58b48c4a9a00000000\"]]": {
+    "status": 200,
+    "body": "{\"result\":[{\"txid\":\"28e357c87f2f7bcebc9109092585d12b0e53bd91817cb7b3daa86439be8bbb8a\",\"wtxid\":\"f8dce63172f3d61c5cd896d34a3805a779f9e6f1b7170ce1729156f69167da08\",\"allowed\":false,\"reject-reason\":\"non-BIP68-final\"}],\"error\":null,\"id\":null}\n"
+  },
+  "reclaim 3 after > /tx": {
+    "status": 200,
+    "body": "28e357c87f2f7bcebc9109092585d12b0e53bd91817cb7b3daa86439be8bbb8a"
+  },
+  "reclaim 950 > /address/bcrt1qpjlz9lkc744mlg3ln6zyka0wzvtec3hz520nhz/utxo": {
+    "status": 200,
+    "body": "[{\"txid\":\"b34d4d2a22d77c60c98badc64d6a3368791311a1d3aff35f1c8c36a8f9f76ae9\",\"vout\":1,\"status\":{\"confirmed\":true,\"block_height\":249,\"block_hash\":\"75c24f1e948a229a3956b5aabab5fb4cbc7a5b1cfa4907f5091d0ea3154a9909\",\"block_time\":1795693006},\"value\":100000},{\"txid\":\"28e357c87f2f7bcebc9109092585d12b0e53bd91817cb7b3daa86439be8bbb8a\",\"vout\":0,\"status\":{\"confirmed\":true,\"block_height\":255,\"block_hash\":\"2a9dde613e15ad484db178d25662892f60949ef04bdccbfe3a13a11296f14d39\",\"block_time\":1795693016},\"value\":49874},{\"txid\":\"cc25cf41d968a5ac16fc431a7eefedad48c89aba6e51250dd8653d0048cdbb02\",\"vout\":1,\"status\":{\"confirmed\":true,\"block_height\":247,\"block_hash\":\"2ac4cdfffb9fa56b47ea81814f6f872a42253727aff007493e4fcf2360b668f5\",\"block_time\":1795692979},\"value\":99811},{\"txid\":\"7fdcc192d2f1b8b96189d840dffd62f6cc5c4cb3808f2a37cbc157f2d9d97f93\",\"vout\":0,\"status\":{\"confirmed\":true,\"block_height\":272,\"block_hash\":\"747e4958ec03707231ccc6fa5bc875ad18df4904e9933d54c0e484eaf6e535bc\",\"block_time\":1795693023},\"value\":49874},{\"txid\":\"aacef6099d45b69b5fc9014eb114ecb704eeedce00b32785259f9ef072b35c2c\",\"vout\":1,\"status\":{\"confirmed\":true,\"block_height\":273,\"block_hash\":\"6445cbf3c46a55ca32bd8513caeecb7f27fb2af039e647f8143034f71e3d0ba7\",\"block_time\":1795693026},\"value\":49811},{\"txid\":\"4ef94984fc29d4efea56b9345dc97f8d20f8d43dbf2f8d8de52665e55fe21c17\",\"vout\":1,\"status\":{\"confirmed\":true,\"block_height\":252,\"block_hash\":\"6eabb37bcee372dbd29f1b03010faf2eb210038d3f78664b54b9c5ae0db73f45\",\"block_time\":1795693016},\"value\":49811},{\"txid\":\"02a93ee98214c41f4f6bf9289abd7e5584fe7ce26aae31ab6486fff5584aec61\",\"vout\":1,\"status\":{\"confirmed\":true,\"block_height\":290,\"block_hash\":\"7a99c336a996cee3944b24aaf81ae981a16808df20e8d9162f9363486ea6611f\",\"block_time\":1795693028},\"value\":100000},{\"txid\":\"d08c858d3bdc5202958206b335702be6045038e3566491bc41bb0786eec3c4dd\",\"vout\":0,\"status\":{\"confirmed\":true,\"block_height\":290,\"block_hash\":\"7a99c336a996cee3944b24aaf81ae981a16808df20e8d9162f9363486ea6611f\",\"block_time\":1795693028},\"value\":49874},{\"txid\":\"4d4b07525070395c8f568b79ab77a63ffc506645c1b806ad3a25c7b4fb7a0539\",\"vout\":1,\"status\":{\"confirmed\":true,\"block_height\":256,\"block_hash\":\"2671909db3626b8f6aba6867039a9bd4497b000ee9947b17781c55249836766f\",\"block_time\":1795693021},\"value\":49811},{\"txid\":\"0602fe28587dbd1d3eba17ad05e989ac2f3938edf0fa9a5b4d46458e00e5c58d\",\"vout\":1,\"status\":{\"confirmed\":true,\"block_height\":243,\"block_hash\":\"1a548a6694cc9313e7ed6e3b89c897d57b5653abe633ee21cf34e0a7997870a5\",\"block_time\":1795692934},\"value\":99811}]"
+  },
+  "reclaim 950 > /tx": {
+    "status": 200,
+    "body": "182ffe05dfbd1c6cd39c7badde65c9b2298158594a2adda31979a406dace0494"
+  },
+  "reclaim 950 > /tx/02a93ee98214c41f4f6bf9289abd7e5584fe7ce26aae31ab6486fff5584aec61/hex": {
+    "status": 200,
+    "body": "02000000014446d5a92e5275f152a03c7de622c40f71d5053d9d99bfc6754a80aedd5dec820000000000fdffffff02f0530195000000001976a914396178d70c57fdc78f547ba002d8cda880bc487088aca0860100000000001600140cbe22fed8f56bbfa23f9e844b75ee13179c46e221010000"
+  },
+  "reclaim 950 > 127.0.0.1:18442/wallet/depositor#generatetoaddress:[1,\"bcrt1qezfmjvnaeu66wm52h7885mccjfh9lmh2v4kf8n\"]": {
+    "status": 200,
+    "body": "{\"result\":[\"7a99c336a996cee3944b24aaf81ae981a16808df20e8d9162f9363486ea6611f\"],\"error\":null,\"id\":null}\n"
+  },
+  "reclaim 950 > 127.0.0.1:18442/wallet/depositor#sendtoaddress:[\"bcrt1qpjlz9lkc744mlg3ln6zyka0wzvtec3hz520nhz\",0.001]": {
+    "status": 200,
+    "body": "{\"result\":\"02a93ee98214c41f4f6bf9289abd7e5584fe7ce26aae31ab6486fff5584aec61\",\"error\":null,\"id\":null}\n"
+  },
+  "reclaim 950 > 127.0.0.1:18442/wallet/depositor#testmempoolaccept:[[\"020000000001019404ceda06a47919a3dd2a4a59588129b2c965dead7b9cd36c1cbddf05fe2f180000000000b603000001d2c20000000000001600140cbe22fed8f56bbfa23f9e844b75ee13179c46e20340e86151e6431ba5155c866041f6d532c4b1bac89f6a7841ed5b0381b46e67a514d296823119433271133c4cd78482ead8ecc3a77ea065e2173e11f3d25b6804eb2702b603b275204d5f69d0162a1d2d05957eb6dfeb2f86637066220dc71ce7360e73685994c8b1ac41c150929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac089d8edd8679ed9d683982797678a40fe9fd2c3af9d7970fb1e9d4a58b48c4a9a00000000\"]]": {
+    "status": 200,
+    "body": "{\"result\":[{\"txid\":\"b5eb8fc3704ebb902e8f222ba7d50ef7f15300a6e64075a0f9d37fd70b689707\",\"wtxid\":\"55362a3fc1bdf135dc539e305c5d460b2c70265683cf75bea191cbd3b9ba8c4f\",\"allowed\":false,\"reject-reason\":\"non-BIP68-final\"}],\"error\":null,\"id\":null}\n"
+  }
+}

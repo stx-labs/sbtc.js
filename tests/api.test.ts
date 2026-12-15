@@ -1,101 +1,151 @@
 import * as btc from '@scure/btc-signer';
-import { describe, expect, test, vi } from 'vitest';
-import createFetchMock from 'vitest-fetch-mock';
-import { REGTEST, SbtcApiClientDevenv, SbtcApiClientTestnet } from '../src';
-import { WALLET_00, getBitcoinAccount, getStacksAccount } from './helpers/wallet';
-import { bytesToHex } from '@stacks/common';
+import { Cl } from '@stacks/transactions';
+import { afterEach, expect, test, vi } from 'vitest';
+import {
+  REGTEST,
+  SbtcApiClientDevenv,
+  SbtcApiClientMainnet,
+  SbtcApiClientTestnet,
+  buildSbtcDepositTx,
+} from '../src';
 
-const dev = new SbtcApiClientDevenv();
-const tnet = new SbtcApiClientTestnet();
+const SIGNERS = '14c515722f2b61f9bc8bfbcd48422988533007602c74f3145616817f27302237';
 
-createFetchMock(vi).enableMocks();
+afterEach(() => vi.restoreAllMocks());
 
-test('script', async () => {
-  const wallet = await getBitcoinAccount(WALLET_00);
-  console.log(bytesToHex(wallet.privateKey));
-});
+function respond(body: unknown) {
+  return vi
+    .spyOn(globalThis, 'fetch')
+    .mockImplementation(async () => new Response(typeof body === 'string' ? body : JSON.stringify(body)));
+}
 
-describe('testnet:', () => {
-  test('fetch utxos', async () => {
-    fetchMock.mockOnce(
-      `[{"txid":"8d88c3878d172acd1fccf1763479b27d3287b67a14ef7ec5d36dc6335fd531fd","vout":1,"scriptPubKey":"00148ae4a48cb0c3b7874460a6f5287d9dd512a18246","status":{"confirmed":true,"block_height":77533,"block_hash":"35857448db9dfd9817c70e7e40eb1794853b7507893aac1703a40d1af44b2ddc","block_time":1733529658},"value":9998488}]`
-    );
-
-    const wallet = await getBitcoinAccount(WALLET_00);
-    const unspent = await tnet.fetchUtxos(wallet.wpkh.address);
-
-    expect(unspent.length).toBeGreaterThan(0);
+test('default client configs', () => {
+  expect(new SbtcApiClientMainnet().config).toEqual({
+    btcApiUrl: 'https://mempool.space/api',
+    stxApiUrl: 'https://api.hiro.so',
+    sbtcApiUrl: 'https://sbtc-emily.com',
+    sbtcContract: 'SM3VDXK3WZZSA84XXFKAFAF15NNZX32CTSG82JFQ4',
   });
-
-  test('fetch deposit', async () => {
-    fetchMock.mockOnce(
-      `{"bitcoinTxid":"a9a451fa6b0a5c387c997e4a229f1625574b56560559cd75d3c89a0c2ee302ac","bitcoinTxOutputIndex":0,"recipient":"051a6d78de7b0625dfbfc16c3a8a5735f6dc3dc3f2ce","amount":0,"lastUpdateHeight":200990,"lastUpdateBlockHash":"86fd8c3d197dd7c0214ba74938d12dc6a9b0895729f872c7fec8c67a81e56fe3","status":"pending","statusMessage":"Just received deposit","parameters":{"maxFee":80000,"lockTime":6000},"reclaimScript":"027017b2","depositScript":"1e0000000000013880051a6d78de7b0625dfbfc16c3a8a5735f6dc3dc3f2ce75204ea6e657117bc8168254b8943e55a65997c71b3994e1e2915002a9da0c22ee1eac"}`
-    );
-
-    const deposit = await tnet.fetchDeposit({
-      txid: 'a9a451fa6b0a5c387c997e4a229f1625574b56560559cd75d3c89a0c2ee302ac',
-      vout: 0,
-    });
-    expect(deposit).toEqual({
-      bitcoinTxid: 'a9a451fa6b0a5c387c997e4a229f1625574b56560559cd75d3c89a0c2ee302ac',
-      bitcoinTxOutputIndex: 0,
-      recipient: '051a6d78de7b0625dfbfc16c3a8a5735f6dc3dc3f2ce',
-      amount: 0,
-      lastUpdateHeight: 200_990,
-      lastUpdateBlockHash: '86fd8c3d197dd7c0214ba74938d12dc6a9b0895729f872c7fec8c67a81e56fe3',
-      status: 'pending',
-      statusMessage: 'Just received deposit',
-      parameters: { maxFee: 80_000, lockTime: 6_000 },
-      reclaimScript: '027017b2',
-      depositScript:
-        '1e0000000000013880051a6d78de7b0625dfbfc16c3a8a5735f6dc3dc3f2ce75204ea6e657117bc8168254b8943e55a65997c71b3994e1e2915002a9da0c22ee1eac',
-    });
+  expect(new SbtcApiClientTestnet().config).toEqual({
+    btcApiUrl: 'https://beta.sbtc-mempool.tech/api/proxy',
+    stxApiUrl: 'https://api.testnet.hiro.so',
+    sbtcApiUrl: 'https://beta.sbtc-emily.com',
+    sbtcContract: 'SNGWPN3XDAQE673MXYXF81016M50NHF5X5PWWM70',
+  });
+  // Pins the sbtc 0.3.2 default; a fix should use the devenv's esplora on :3002.
+  expect(new SbtcApiClientDevenv().config).toEqual({
+    btcApiUrl: 'http://localhost:3010/api/proxy',
+    stxApiUrl: 'http://localhost:3999',
+    sbtcApiUrl: 'http://localhost:3031',
+    sbtcContract: 'SN3R84XZYA63QS28932XQF3G1J8R9PC3W76P9CSQS',
   });
 });
 
-describe('devenv:', () => {
-  const btcAddressDevenv = 'bcrt1qgl8eevaz70u7ny69l052w8ku36sgeddjjcawwq';
+test('fetchSignersPublicKey reads sbtc-registry and drops the key prefix', async () => {
+  const fetch = respond({ okay: true, result: `0x0200000021${'02' + SIGNERS}` });
 
-  test('fetch signers info', async () => {
-    const pub = await dev.fetchSignersPublicKey();
-    console.log(pub);
-
-    const address = await dev.fetchSignersAddress();
-    console.log(address);
-  });
-
-  test('get signers address', () => {
-    const pub = 'ae0636a3ba8c98ca311fe8856f377f86abe76788716c8fccd065d59f85483e6d';
-    console.log(btc.p2tr(pub, undefined, REGTEST).address!);
-  });
-
-  test('fetch utxos', async () => {
-    const unspent = await dev.fetchUtxos(btcAddressDevenv);
-    expect(unspent.length).toBeGreaterThan(0);
-  });
-
-  test('get btc balance', async () => {
-    const wallet = await getBitcoinAccount(WALLET_00);
-
-    const balance = await dev.fetchBalance(wallet.wpkh.address);
-    console.log('balance', balance);
-
-    expect(balance).toBeGreaterThan(0);
-  });
-
-  test('get sbtc balance', async () => {
-    const wallet = await getStacksAccount(WALLET_00);
-
-    const balance = await dev.fetchSbtcBalance(wallet.address);
-    console.log('balance', balance);
-
-    expect(balance).toBeGreaterThan(0);
-  });
+  expect(await new SbtcApiClientMainnet().fetchSignersPublicKey()).toBe(SIGNERS);
+  expect(fetch).toHaveBeenCalledWith(
+    'https://api.hiro.so/v2/contracts/call-read/SM3VDXK3WZZSA84XXFKAFAF15NNZX32CTSG82JFQ4/sbtc-registry/get-current-aggregate-pubkey',
+    expect.objectContaining({ method: 'POST' })
+  );
 });
 
-describe('both:', () => {
-  test.each([dev, tnet])('fee estimate', async helper => {
-    const feeRate = await helper.fetchFeeRate('high');
-    expect(feeRate).toBeGreaterThan(0);
+test('fetchSignersAddress always returns a regtest address', async () => {
+  respond({ okay: true, result: `0x0200000021${'02' + SIGNERS}` });
+
+  // Pins sbtc 0.3.2, which always derives a regtest address.
+  expect(await new SbtcApiClientMainnet().fetchSignersAddress()).toBe(
+    btc.p2tr(SIGNERS, undefined, REGTEST).address
+  );
+});
+
+test('fetchCallReadOnly posts serialized args to the contract path', async () => {
+  const fetch = respond({ okay: true, result: Cl.serialize(Cl.uint(7)) });
+
+  const result = await new SbtcApiClientMainnet().fetchCallReadOnly({
+    contractAddress: 'SM3VDXK3WZZSA84XXFKAFAF15NNZX32CTSG82JFQ4.sbtc-token',
+    functionName: 'get-balance',
+    args: [Cl.principal('SM3VDXK3WZZSA84XXFKAFAF15NNZX32CTSG82JFQ4')],
+  });
+
+  expect(result).toEqual(Cl.uint(7));
+  expect(fetch).toHaveBeenCalledWith(
+    'https://api.hiro.so/v2/contracts/call-read/SM3VDXK3WZZSA84XXFKAFAF15NNZX32CTSG82JFQ4/sbtc-token/get-balance',
+    expect.objectContaining({
+      body: JSON.stringify({
+        sender: 'ST000000000000000000002AMW42H',
+        arguments: [Cl.serialize(Cl.principal('SM3VDXK3WZZSA84XXFKAFAF15NNZX32CTSG82JFQ4'))],
+      }),
+    })
+  );
+});
+
+test('fetchFeeRate maps low, medium and high to the mempool estimates', async () => {
+  const fetch = respond({ fastestFee: 3, halfHourFee: 2, hourFee: 1 });
+  const client = new SbtcApiClientMainnet();
+
+  expect(await client.fetchFeeRate('low')).toBe(1);
+  expect(await client.fetchFeeRate('medium')).toBe(2);
+  expect(await client.fetchFeeRate('high')).toBe(3);
+  expect(fetch).toHaveBeenCalledWith('https://mempool.space/api/v1/fees/recommended');
+});
+
+test('fetchDeposit reads the deposit at txid and vout', async () => {
+  const fetch = respond({ status: 'confirmed' });
+  const txid = 'ab'.repeat(32);
+
+  expect(await new SbtcApiClientMainnet().fetchDeposit({ txid, vout: 1 })).toEqual({ status: 'confirmed' });
+  expect(fetch).toHaveBeenCalledWith(`https://sbtc-emily.com/deposit/${txid}/1`);
+});
+
+test('fetchSbtcBalance calls the deployer address without a contract name', async () => {
+  const fetch = respond('No such file or directory');
+
+  // Pins sbtc 0.3.2, which calls the wrong contract and parses the 404 page.
+  await expect(new SbtcApiClientMainnet().fetchSbtcBalance('SP000000000000000000002Q6VF78')).rejects.toThrow(SyntaxError);
+  expect(fetch).toHaveBeenCalledWith(
+    'https://api.hiro.so/v2/contracts/call-read/SM3VDXK3WZZSA84XXFKAFAF15NNZX32CTSG82JFQ4/get-balance',
+    expect.anything()
+  );
+});
+
+test.each([
+  [undefined, 0],
+  [1, 1],
+])('notifySbtc with vout %s posts the signed deposit to Emily', async (vout, index) => {
+  const fetch = respond({ status: 'pending' });
+  const key = new Uint8Array(32).fill(1);
+  const { transaction, depositScript, reclaimScript } = buildSbtcDepositTx({
+    network: REGTEST,
+    amountSats: 100_000,
+    stacksAddress: 'ST3497E9JFQ7KB9VEHAZRWYKF3296WQZEXBPXG193',
+    signersPublicKey: SIGNERS,
+    maxSignerFee: 20_000,
+    reclaimLockTime: 50,
+    reclaimPublicKey: SIGNERS,
+  });
+  const payer = btc.p2tr(btc.utils.pubSchnorr(key));
+  transaction.addInput({
+    txid: new Uint8Array(32),
+    index: 0,
+    witnessUtxo: { script: payer.script, amount: 200_000n },
+    tapInternalKey: payer.tapInternalKey,
+  });
+  transaction.sign(key);
+  transaction.finalize();
+
+  await new SbtcApiClientTestnet().notifySbtc({ transaction: transaction.hex, depositScript, reclaimScript, vout });
+
+  expect(fetch).toHaveBeenCalledWith('https://beta.sbtc-emily.com/deposit', {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      bitcoinTxid: transaction.id,
+      bitcoinTxOutputIndex: index,
+      depositScript,
+      reclaimScript,
+      transactionHex: transaction.hex,
+    }),
   });
 });
