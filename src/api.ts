@@ -159,6 +159,10 @@ export class SbtcApiClient {
     }).then(res => res.json())) as SbtcApiNotifyResponse;
   }
 
+  /**
+   * @deprecated Reads the V1 aggregate key from `sbtc-registry`. Mainnet has moved the peg wallet to a
+   * protocol V2 signer key set, so this key no longer identifies the wallet that holds deposits there.
+   */
   async fetchSignersPublicKey(contractAddress?: string): Promise<string> {
     const res = (await fetchCallReadOnlyFunction({
       contractAddress: contractAddress ?? this.config.sbtcContract,
@@ -172,6 +176,10 @@ export class SbtcApiClient {
     return res.value.slice(2);
   }
 
+  /**
+   * @deprecated Derives the V1 aggregate-key address. Mainnet has moved the peg wallet to a protocol V2
+   * signer key set, so on mainnet this is no longer the address of the signers' wallet.
+   */
   async fetchSignersAddress(contractAddress?: string): Promise<string> {
     const pub = await this.fetchSignersPublicKey(contractAddress ?? this.config.sbtcContract);
     return btc.p2tr(pub, undefined, REGTEST).address!;
