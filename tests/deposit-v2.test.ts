@@ -303,12 +303,7 @@ test('V2 reclaim rejects an anyone-spendable pay-to-anchor destination', () => {
       amountSats: 100_000,
       bitcoinAddress: 'bcrt1pfeesnyr2tx',
       depositScript: DEPOSIT_SCRIPT,
-      reclaimScript: bytesToHex(
-        sbtc.buildSbtcReclaimScript({
-          reclaimLockTime: 950,
-          reclaimPublicKey: IDENTITY_KEYS[0].slice(2),
-        })
-      ),
+      reclaimScript: `02b603b27520${IDENTITY_KEYS[0].slice(2)}ac`,
       txid: 'ab'.repeat(32),
       feeRate: 1,
     })

@@ -22,9 +22,5 @@
   "/deposit/a9a451fa6b0a5c387c997e4a229f1625574b56560559cd75d3c89a0c2ee302ac/0": {
     "status": 404,
     "body": "{\"message\":\"Resource not found\"}"
-  },
-  "/v2/contracts/call-read/SNGWPN3XDAQE673MXYXF81016M50NHF5X5PWWM70/sbtc-registry/get-current-aggregate-pubkey": {
-    "status": 200,
-    "body": "{\"okay\":false,\"cause\":\"RuntimeCheck(NoSuchContract(\\\"SNGWPN3XDAQE673MXYXF81016M50NHF5X5PWWM70.sbtc-registry\\\"))\"}"
   }
 }

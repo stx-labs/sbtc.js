@@ -1,6 +1,7 @@
 import * as btc from '@scure/btc-signer';
 import { hexToBytes } from '@stacks/common';
 import { Cl } from '@stacks/transactions';
+import * as published from 'sbtc-0.3.2';
 import { afterEach, expect, test, vi } from 'vitest';
 import { sbtc } from './helpers/library';
 
@@ -119,7 +120,7 @@ test('notifySbtc retains legacy V1 JSON error-response behavior', async () => {
   const response = { message: 'Legacy rejection' };
   vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json(response, { status: 400 }));
   const deposit = finalizedV2Notification();
-  const legacy = sbtc.buildSbtcDepositTr({
+  const legacy = published.buildSbtcDepositTr({
     network: MAINNET,
     stacksAddress: 'SP000000000000000000002Q6VF78',
     signersPublicKey: IDENTITY_KEYS[0].slice(2),
@@ -160,18 +161,6 @@ test.each(REGISTRY_AGGREGATE_KEYS)(
     );
   }
 );
-
-test('fetchSignersPublicKey rejects the V2 block-hash marker instead of dropping 0xff', async () => {
-  vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-    Response.json({
-      okay: true,
-      result: Cl.serialize(Cl.buffer(hexToBytes(`ff${'2a'.repeat(32)}`))),
-    })
-  );
-  await expect(new SbtcApiClientMainnet().fetchSignersPublicKey()).rejects.toThrow(
-    'Registry contains a V2 marker, not a V1 aggregate public key'
-  );
-});
 
 const EMILY_METADATA_CASES = [
   ['SP000000000000000000002Q6VF78', 0, '05160000000000000000000000000000000000000000', MAINNET],

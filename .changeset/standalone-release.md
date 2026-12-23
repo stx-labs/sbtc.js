@@ -2,10 +2,11 @@
 'sbtc': minor
 ---
 
-sbtc 0.4.0 is the first release from the stx-labs/sbtc.js repository. For valid V1 inputs, deposit and reclaim scripts, addresses and deposit transactions are byte-identical to sbtc 0.3.2.
+sbtc 0.4.0 is the first release from the stx-labs/sbtc.js repository.
 
 Breaking changes:
 
+- V1 deposits are removed: `buildSbtcDepositScript`, `buildSbtcDepositTr`, `buildSbtcDepositAddress`, `buildSbtcDepositTx`, `sbtcDepositHelper`, `buildSbtcReclaimScript`, `fetchSignersPublicKey` and `fetchSignersAddress`. Use the V2 builders and `fetchSignerKeySet`. `buildSbtcReclaimTx` still reclaims existing V1 deposits; take `signersPublicKey` from the original deposit script. If you have V1 deposits that still need `notifySbtc`, save their scripts before upgrading, because 0.4.0 can't rebuild them.
 - sbtc 0.4.0 requires Node.js `>=22.12.0`.
 - sbtc 0.4.0 depends on @scure/btc-signer `~2.4.1` and micro-packed `~0.11.1` (sbtc 0.3.2 used @scure/btc-signer 1.x and micro-packed 0.6). @scure/btc-signer changes transaction-building behaviour in minor releases, so sbtc accepts only patch updates and adopts each new minor in a tested sbtc release. If your code passes a `Transaction` to sbtc or receives one from sbtc, use @scure/btc-signer 2.4.x yourself: TypeScript rejects a `Transaction` from @scure/btc-signer 1.x, and two copies of @scure/btc-signer give mismatched types.
 - The package has an `exports` map. Only `sbtc` and `sbtc/package.json` resolve; deep imports such as `sbtc/dist/...` fail.

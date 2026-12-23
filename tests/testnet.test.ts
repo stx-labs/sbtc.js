@@ -45,11 +45,3 @@ test('fetchDeposit rejects the recorded 404 response', async () => {
   await expect(tnet.fetchDeposit(txid)).rejects.toThrow('Failed to fetch deposit: HTTP 404');
   expect(fetch).toHaveBeenLastCalledWith(`https://beta.sbtc-emily.com/deposit/${txid}/0`);
 });
-
-test('fetchSignersPublicKey throws, sbtc-registry is not deployed at the default address', async () => {
-  await expect(tnet.fetchSignersPublicKey()).rejects.toThrow('NoSuchContract');
-  expect(fetch).toHaveBeenLastCalledWith(
-    'https://api.testnet.hiro.so/v2/contracts/call-read/SNGWPN3XDAQE673MXYXF81016M50NHF5X5PWWM70/sbtc-registry/get-current-aggregate-pubkey',
-    expect.anything()
-  );
-});
