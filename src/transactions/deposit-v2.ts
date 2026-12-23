@@ -2,21 +2,20 @@ import { HDKey } from '@scure/bip32';
 import * as btc from '@scure/btc-signer';
 import { PubT, equalBytes, sha256, validatePubkey } from '@scure/btc-signer/utils.js';
 import { bytesToHex, hexToBytes } from '@stacks/common';
+import { AddressVersion } from '@stacks/transactions';
 import { c32addressDecode } from 'c32check';
 import * as P from 'micro-packed';
 import { BitcoinNetwork, MAINNET } from '../constants';
 import { unique } from '../internal/array';
-import {
-  DEFAULT_MAX_SIGNER_FEE,
-  DEFAULT_RECLAIM_LOCK_TIME,
-  buildSbtcReclaimScript,
-} from './deposit';
+import { DEFAULT_MAX_SIGNER_FEE, DEFAULT_RECLAIM_LOCK_TIME } from './deposit';
 import { decodeV2Hex, depositMetadataV2, depositPrefixV2 } from '../internal/deposit-v2-data';
 import { isValidReclaimLockTime } from '../internal/reclaim';
 
 const V2_UNSPENDABLE_PUB = '4a30b2e461b280c0b13a03799096ab1256589153fc4b9c8cead16dc0b6420697';
 const SIGNER_CHAIN_CODE_DOMAIN = new TextEncoder().encode('sbtc/signer/chain-code/v1');
 const SCHNORR_SIGNATURE_SIZE = 64;
+// The signers skip deposits that can be reclaimed within 3 blocks.
+const MIN_LOCK_TIME = 4;
 
 export interface SbtcDepositScriptV2Options {
   stacksAddress: string;
@@ -28,7 +27,7 @@ export interface SbtcDepositScriptV2Options {
 
 export interface SbtcDepositTrV2Options extends SbtcDepositScriptV2Options {
   network: BitcoinNetwork;
-  /** Relative reclaim delay in Bitcoin blocks, an integer from 0 to 65_535. */
+  /** Relative reclaim delay in Bitcoin blocks, an integer from 4 to 65_535. */
   reclaimLockTime: number;
   /** Reclaim public key (32-byte x-only Schnorr key). */
   reclaimPublicKey: string;
@@ -40,7 +39,7 @@ export interface SbtcDepositAddressV2Options extends Omit<
 > {
   network?: BitcoinNetwork;
   maxSignerFee?: number;
-  /** Relative reclaim delay in Bitcoin blocks, an integer from 0 to 65_535 (default: 950). */
+  /** Relative reclaim delay in Bitcoin blocks, an integer from 4 to 65_535 (default: 950). */
   reclaimLockTime?: number;
   /** Reclaim public key (32-byte x-only Schnorr key). */
   reclaimPublicKey: string;
@@ -56,7 +55,7 @@ export interface SbtcReclaimTxV2Options {
   bitcoinAddress: string;
   /** The original deposit leaf, not one rebuilt from the current registry signer set. */
   depositScript: string;
-  /** The original standard reclaim leaf produced by buildSbtcReclaimScript. */
+  /** The original reclaim leaf returned by the V2 deposit builders, or its `OP_DROP` form. */
   reclaimScript: string;
   txid: string;
   vout?: number;
@@ -75,12 +74,8 @@ export function buildSbtcDepositScriptV2(opts: SbtcDepositScriptV2Options): Uint
     throw new Error('Signature threshold must be between 1 and the distinct signer count');
   }
   const metadata = depositMetadataV2(opts);
-  const script: btc.ScriptType = [];
-  signingKeys.forEach((key, index) => {
-    script.push(hexToBytes(key), index === 0 ? 'CHECKSIG' : 'CHECKSIGADD');
-  });
-  script.push(opts.signaturesRequired, 'NUMEQUAL');
-  return P.utils.concatBytes(depositPrefixV2(metadata), btc.Script.encode(script));
+  const multisig = btc.p2tr_ms(opts.signaturesRequired, signingKeys.map(hexToBytes));
+  return P.utils.concatBytes(depositPrefixV2(metadata), multisig.script);
 }
 
 function deriveSigningKey(key: string): string {
@@ -94,21 +89,29 @@ function deriveSigningKey(key: string): string {
   return bytesToHex(derived.slice(1));
 }
 
+/** @internal */
+function encodeReclaimScriptV2(lockTime: number, publicKey: Uint8Array, opcode: 'VERIFY' | 'DROP') {
+  return btc.Script.encode([lockTime, 'CHECKSEQUENCEVERIFY', opcode, publicKey, 'CHECKSIG']);
+}
+
 export function buildSbtcDepositTrV2(opts: SbtcDepositTrV2Options) {
-  if (!isValidReclaimLockTime(opts.reclaimLockTime)) {
-    throw new Error('Reclaim lock time must be between 0 and 65535 blocks');
+  if (!isValidReclaimLockTime(opts.reclaimLockTime) || opts.reclaimLockTime < MIN_LOCK_TIME) {
+    throw new Error(`Reclaim lock time must be between ${MIN_LOCK_TIME} and 65535 blocks`);
   }
   if (typeof opts.reclaimPublicKey !== 'string' || !/^[0-9a-f]{64}$/i.test(opts.reclaimPublicKey)) {
     throw new Error('Reclaim public key must be exactly 64 hexadecimal characters');
   }
-  validatePubkey(hexToBytes(opts.reclaimPublicKey), PubT.schnorr);
+  const reclaimPublicKey = validatePubkey(hexToBytes(opts.reclaimPublicKey), PubT.schnorr);
   const deposit = buildSbtcDepositScriptV2(opts);
   const [recipientVersion] = c32addressDecode(opts.stacksAddress.split('.')[0]);
-  const recipientIsMainnet = recipientVersion === 22 || recipientVersion === 20;
+  const recipientIsMainnet =
+    recipientVersion === AddressVersion.MainnetSingleSig ||
+    recipientVersion === AddressVersion.MainnetMultiSig;
   if (recipientIsMainnet !== (opts.network.bech32 === MAINNET.bech32)) {
     throw new Error('Recipient network does not match Bitcoin network');
   }
-  const reclaim = buildSbtcReclaimScript(opts);
+  // Miniscript: and_v(v:older(reclaimLockTime),pk(reclaimPublicKey))
+  const reclaim = encodeReclaimScriptV2(opts.reclaimLockTime, reclaimPublicKey, 'VERIFY');
   return {
     stacksAddress: opts.stacksAddress,
     maxSignerFee: opts.maxSignerFee,
@@ -159,10 +162,10 @@ export function buildSbtcReclaimTxV2({
   const deposit = decodeV2Hex(depositScript, 'Deposit script');
   if (deposit[0] !== btc.OP.SIZE) throw new Error('Expected an original V2 deposit script');
   const reclaim = decodeV2Hex(reclaimScript, 'Reclaim script');
-  const [lockTime, csv, drop, publicKey, checkSig, ...extra] = btc.Script.decode(reclaim);
+  const [lockTime, csv, opcode, publicKey, checkSig, ...extra] = btc.Script.decode(reclaim);
   if (
     csv !== 'CHECKSEQUENCEVERIFY' ||
-    drop !== 'DROP' ||
+    (opcode !== 'VERIFY' && opcode !== 'DROP') ||
     !(publicKey instanceof Uint8Array) ||
     checkSig !== 'CHECKSIG' ||
     extra.length !== 0
@@ -179,11 +182,7 @@ export function buildSbtcReclaimTxV2({
   if (!isValidReclaimLockTime(sequence)) {
     throw new Error('Reclaim lock time must be between 0 and 65535 blocks');
   }
-  const standardReclaim = buildSbtcReclaimScript({
-    reclaimLockTime: sequence,
-    reclaimPublicKey: bytesToHex(publicKey),
-  });
-  if (!equalBytes(reclaim, standardReclaim)) {
+  if (!equalBytes(reclaim, encodeReclaimScriptV2(sequence, publicKey, opcode))) {
     throw new Error('Expected the original standard reclaim script');
   }
   const trOut = btc.p2tr(

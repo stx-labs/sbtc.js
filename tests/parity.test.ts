@@ -551,7 +551,6 @@ test.each([
         () => client.fetchTxHex(TXID),
         () => client.fetchFeeRates(),
         () => client.fetchFeeRate('low'),
-        () => client.broadcastTx(unsigned.transaction),
         () => client.notifySbtc(unsigned),
         () => client.fetchSignersPublicKey(),
         () => client.fetchSignersAddress(),
@@ -1431,4 +1430,62 @@ test.each(INVALID_CONTRACT_CLIENT_CASES)('%s rejects invalid references', async 
 
 test('contract reference parser is not part of the public SDK exports', () => {
   expect(current).not.toHaveProperty('parseContractReference');
+});
+
+describe('@scure/btc-signer changes described in the 0.4.0 release notes', () => {
+  const legacy = published as unknown as Sbtc;
+
+  test('toPSBT(2) adds two global fields and reverses input txids', () => {
+    const txid = '0123456789abcdef'.repeat(4);
+    const psbtV2 = (s: Sbtc) => {
+      const { transaction } = depositTx(s, {});
+      transaction.addInput({ txid, index: 0 });
+      return bytesToHex(transaction.toPSBT(2));
+    };
+    const globals = '01040101' + '01050101'; // input count, output count
+    const version = '01fb0402000000';
+    expect(psbtV2(legacy)).toContain(`${globals}${version}`);
+    expect(psbtV2(legacy)).toContain(`010e20${txid}`);
+    // fallback locktime 0 before the counts, modifiable flags after them
+    expect(psbtV2(current)).toMatch(new RegExp(`01030400000000${globals}010601..${version}`));
+    expect(psbtV2(current)).toContain(`010e20${bytesToHex(hexToBytes(txid).reverse())}`);
+  });
+
+  test.each([
+    ['P2WPKH', ADDRESS, false],
+    ['P2SH', P2SH, true],
+  ])(
+    'a transaction with a %s input has an id before it is finalized',
+    async (_, address, changes) => {
+      const options = { paymentPublicKey: bytesToHex(publicKey) };
+      const unsigned = await helper(legacy, [fund(90_000, 1, address)], options);
+      expect(() => unsigned.transaction.id).toThrow('Transaction is not finalized');
+
+      const { transaction } = await helper(current, [fund(90_000, 1, address)], options);
+      const { id, hash } = transaction;
+      transaction.sign(privateKey);
+      transaction.finalize();
+      expect(transaction.id !== id).toBe(changes);
+      expect(transaction.hash !== hash).toBe(changes);
+    }
+  );
+
+  test.each([
+    ['pay-to-public-key', `2102${'ff'.repeat(32)}ac`],
+    ['bare multisig', `512102${'ff'.repeat(32)}51ae`],
+    ['Taproot', `5120${'ff'.repeat(32)}`],
+  ])('a UTXO next to a %s output with an invalid public key is accepted', async (_, script) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const funding = btc.RawTx.decode(hexToBytes(fund(90_000, 1).tx));
+    funding.outputs.push({ amount: 1_000n, script: hexToBytes(script) });
+    const raw = btc.RawTx.encode(funding);
+    const utxo = {
+      txid: bytesToHex(sha256x2(raw).reverse()),
+      vout: 0,
+      value: 90_000,
+      tx: bytesToHex(raw),
+    };
+    await expect(helper(legacy, [utxo])).rejects.toThrow('Not enough funds');
+    expect((await helper(current, [utxo])).transaction.inputsLength).toBe(1);
+  });
 });

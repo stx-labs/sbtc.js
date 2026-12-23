@@ -2,7 +2,7 @@
 'sbtc': minor
 ---
 
-sbtc 0.4.0 is the first release from the stx-labs/sbtc.js repository. For valid inputs, deposit and reclaim scripts, addresses and transactions are byte-identical to sbtc 0.3.2.
+sbtc 0.4.0 is the first release from the stx-labs/sbtc.js repository. For valid V1 inputs, deposit and reclaim scripts, addresses and deposit transactions are byte-identical to sbtc 0.3.2.
 
 Breaking changes:
 
@@ -15,7 +15,6 @@ Breaking changes:
 Behaviour changes, all from @scure/btc-signer 2.4:
 
 - `toPSBT(2)` (PSBT v2) output differs: it has two more global fields (fallback locktime and transaction modifiable flags), and it writes each input txid in reversed byte order compared to sbtc 0.3.2, the same order as PSBT v0. `toPSBT()` (PSBT v0) is unchanged.
-- `transaction.id` and `transaction.hash` no longer throw `Transaction is not finalized` for a transaction that is not finalized. @scure/btc-signer 2.4.1 returns the value for the transaction as it is at that moment, and the value changes when inputs are finalized. `notifySbtc` still throws for a transaction that is not finalized.
+- `transaction.id` and `transaction.hash` no longer throw `Transaction is not finalized` for a transaction that is not finalized. @scure/btc-signer 2.4.1 returns the value for the transaction as it is at that moment, and the value changes when finalizing adds a `scriptSig`, as for P2SH inputs. `notifySbtc` still throws for a transaction that is not finalized.
 - UTXO selection accepts a UTXO whose previous transaction has another output with an invalid public key (a pay-to-public-key, bare multisig or Taproot output). sbtc 0.3.2 skipped such a UTXO, because @scure/btc-signer 1.8.1 failed to parse the previous transaction.
-- `buildSbtcReclaimScript` throws for the non-integer `reclaimLockTime` `1.5`, which sbtc 0.3.2 encoded as `OP_1`. It encodes `-1` as `OP_1NEGATE`; sbtc 0.3.2 encoded it as a push of `0x81`.
-- Error messages from @scure/btc-signer and micro-packed have different text. Errors thrown by sbtc itself are unchanged.
+- Error messages from @scure/btc-signer and micro-packed have different text.

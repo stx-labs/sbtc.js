@@ -166,12 +166,10 @@ export class SbtcApiClient {
       method: 'POST',
       headers: { Accept: 'text/plain', 'Content-Type': 'text/plain' },
       body: tx.hex,
-    }).then(res => {
-      try {
-        return res.text() as Promise<string>;
-      } catch (e) {
-        return res.json() as Promise<string>; // the proxy might need a fallback decode
-      }
+    }).then(async res => {
+      const body = await res.text();
+      if (!res.ok) throw new Error(`Failed to broadcast transaction: HTTP ${res.status} ${body}`);
+      return body;
     });
   }
 
@@ -195,7 +193,7 @@ export class SbtcApiClient {
   }) {
     const tx =
       typeof transaction === 'string'
-        ? btc.Transaction.fromRaw(hexToBytes(transaction))
+        ? btc.Transaction.fromRaw(hexToBytes(transaction), { allowUnknownOutputs: true })
         : transaction;
     if (!tx.isFinal) throw new Error('Transaction is not finalized');
     const metadata = depositNotificationMetadata({

@@ -44,7 +44,9 @@ test('V2 deposit leaf matches the pinned Rust contract-principal vector', () => 
   ).toBe(DEPOSIT_SCRIPT);
 });
 
-test('V2 Taproot output matches the pinned Rust output and upstream TypeScript address', () => {
+// Bitcoin Core 32.1 derives the pinned V2 addresses from
+// tr(NUMS_V2,{and_v(v:sha256(<commitment>),multi_a(<threshold>,<signing keys>)),and_v(v:older(950),pk(<reclaim key>))}).
+test('V2 Taproot output matches the pinned Bitcoin Core address', () => {
   const deposit = buildSbtcDepositTrV2({
     network: MAINNET,
     stacksAddress: 'SP000000000000000000002Q6VF78.my-contract',
@@ -56,13 +58,13 @@ test('V2 Taproot output matches the pinned Rust output and upstream TypeScript a
   });
   expect(deposit.depositScript).toBe(DEPOSIT_SCRIPT);
   expect(deposit.reclaimScript).toBe(
-    '02b603b275201b84c5567b126440995d3ed5aaba0565d71e1834604819ff9c17f5e9d5dd078fac'
+    '02b603b269201b84c5567b126440995d3ed5aaba0565d71e1834604819ff9c17f5e9d5dd078fac'
   );
   expect(bytesToHex(deposit.trOut.script)).toBe(
-    '51201c7da221d03a975094a5b500a0a853d7dbe34dd17a768c34b8130212a9f2f997'
+    '5120491aac7c48c084e806440f6786797e050e48192beca9bc126bf68dc4509da603'
   );
   expect(deposit.trOut.address).toBe(
-    'bc1pr376ygws82t4p999k5q2p2zn6ld7xnw30fmgcd9czvpp920jlxtsqryays'
+    'bc1pfyd2clzgczzwspjypancv7t7q58ysxftaj5mcynt76xug5ya5cpsrmcne7'
   );
   expect(bytesToHex(deposit.trOut.tapInternalKey!)).toBe(
     '4a30b2e461b280c0b13a03799096ab1256589153fc4b9c8cead16dc0b6420697'
@@ -136,7 +138,7 @@ test('V2 sorting and duplicate collapse match Rust BTreeSet semantics', () => {
   expect(IDENTITY_KEYS).toEqual(original);
 });
 
-test('V2 single-signer standard-principal deposit matches the pinned upstream vector', () => {
+test('V2 single-signer standard-principal deposit matches the pinned Bitcoin Core address', () => {
   const deposit = buildSbtcDepositTrV2({
     network: MAINNET,
     stacksAddress: 'SP000000000000000000002Q6VF78',
@@ -151,16 +153,16 @@ test('V2 single-signer standard-principal deposit matches the pinned upstream ve
       '2067b65731c55d6561b0530377187f9147d6808dac379332eb8950420d7335abfcac519c'
   );
   expect(deposit.trOut.address).toBe(
-    'bc1prnf9r6c0y6emg36ks53yk8943c7esm2mdnsuz0y0eq95p8sk2aasf4waxx'
+    'bc1ppxft3nplyar3j7v98rruc58usdn4v0xs8ph0z742nejp3a7zagxqa9crhh'
   );
 });
 
 const SIXTEEN_SIGNER_VECTORS = [
-  [12, '5c', 'bcrt1p3aqlsulcsqwnuyhlkar0cm8mn8ewl0ugsm6jeprtf8ct6uk5kd8qv2anly'],
-  [16, '60', 'bcrt1pym7durzeqag27pgkm8mfs78ngh4kst9u2g5ujj5x8tddamsc5pfscg5t5w'],
+  [12, '5c', 'bcrt1pjjnkg5dth3fq8fy0mmpydsg4js3mmcfmcgjjcu0r9slra7lsjgvs6d7vu9'],
+  [16, '60', 'bcrt1p5zlsa9w8r3hjfjh2pezvt8sg4xm98dguxhr2hkqwr5y9a7qmgz2sfulxtj'],
 ] as const;
 test.each(SIXTEEN_SIGNER_VECTORS)(
-  'V2 %i-of-16 deposit matches the pinned upstream vector',
+  'V2 %i-of-16 deposit matches the pinned Bitcoin Core address',
   (signaturesRequired, thresholdOpcode, address) => {
     const deposit = buildSbtcDepositTrV2({
       network: REGTEST,
@@ -179,6 +181,28 @@ test.each(SIXTEEN_SIGNER_VECTORS)(
     expect(deposit.trOut.address).toBe(address);
   }
 );
+
+test('V2 signer script has the expected bytes for every threshold and signer count', () => {
+  const signerScript = (signers: string[], signaturesRequired: number) =>
+    bytesToHex(
+      buildSbtcDepositScriptV2({
+        stacksAddress: 'SP000000000000000000002Q6VF78',
+        maxSignerFee: 1,
+        signerIdentityKeys: signers,
+        signaturesRequired,
+      })
+    ).slice(78);
+  const signingKeys = V2_IDENTITY_KEYS.map(key => signerScript([key], 1).slice(2, 66));
+  for (let threshold = 1; threshold <= 16; threshold++) {
+    for (const count of [threshold, 16]) {
+      const [first, ...rest] = signingKeys.slice(0, count).sort();
+      const checksigAdds = rest.map(key => `20${key}ba`).join('');
+      expect(signerScript(V2_IDENTITY_KEYS.slice(0, count), threshold)).toBe(
+        `20${first}ac${checksigAdds}${(0x50 + threshold).toString(16)}9c`
+      );
+    }
+  }
+});
 
 const INVALID_THRESHOLDS = [0, -1, 4, 1.5, NaN, Infinity];
 test.each(INVALID_THRESHOLDS)('V2 rejects invalid signature threshold %s', signaturesRequired => {
@@ -242,7 +266,7 @@ test.each(INVALID_MAX_SIGNER_FEES)('V2 rejects an unsafe maximum signer fee %s',
   ).toThrow('Maximum signer fee');
 });
 
-test('V2 reclaim spends original deposit scripts without registry signer data', () => {
+test('V2 reclaim spends original OP_DROP scripts without registry signer data', () => {
   const reclaimKey = new Uint8Array(32).fill(1);
   const reclaimScript =
     '02b603b275201b84c5567b126440995d3ed5aaba0565d71e1834604819ff9c17f5e9d5dd078fac';
@@ -293,6 +317,7 @@ test('V2 reclaim rejects an anyone-spendable pay-to-anchor destination', () => {
 
 const NONCANONICAL_RECLAIM_SCRIPTS = [
   ['six-byte CSV operand', `06010000000000b27520${IDENTITY_KEYS[0].slice(2)}ac`],
+  ['opcode other than OP_VERIFY or OP_DROP', `02b603b26120${IDENTITY_KEYS[0].slice(2)}ac`],
   ['nonminimal number', `020100b27520${IDENTITY_KEYS[0].slice(2)}ac`],
   ['nonminimal number push', `4c0101b27520${IDENTITY_KEYS[0].slice(2)}ac`],
   ['nonminimal public-key push', `51b2754c20${IDENTITY_KEYS[0].slice(2)}ac`],
@@ -316,10 +341,10 @@ const INVALID_PRINCIPAL_SUFFIXES = [
   '.first.second',
   '.123',
   '.bad name',
-  `.${'a'.repeat(129)}`,
+  `.${'a'.repeat(41)}`,
 ];
 test.each(INVALID_PRINCIPAL_SUFFIXES)(
-  'V2 rejects malformed principal suffix %s rather than committing to a different recipient',
+  'V2 rejects unsupported principal suffix %s rather than committing to a different recipient',
   suffix => {
     expect(() =>
       buildSbtcDepositScriptV2({
@@ -332,9 +357,9 @@ test.each(INVALID_PRINCIPAL_SUFFIXES)(
   }
 );
 
-const INVALID_RECLAIM_LOCK_TIMES = [-1, 0.5, 65_536, 1 << 22, 2 ** 31, NaN, Infinity];
+const INVALID_RECLAIM_LOCK_TIMES = [-1, 0, 3, 4.5, 65_536, 1 << 22, 2 ** 31, NaN, Infinity];
 test.each(INVALID_RECLAIM_LOCK_TIMES)(
-  'V2 rejects non-block reclaim lock time %s',
+  'V2 rejects unsupported reclaim lock time %s',
   reclaimLockTime => {
     expect(() =>
       buildSbtcDepositTrV2({
@@ -389,7 +414,7 @@ test('V2 address and output-only transaction retain effective Emily metadata and
   expect(deposit.address).toMatch(/^bc1p/);
   expect(deposit.maxSignerFee).toBe(80_000);
   expect(deposit.stacksAddress).toBe(opts.stacksAddress);
-  expect(deposit.reclaimScript).toBe(`02b603b27520${IDENTITY_KEYS[0].slice(2)}ac`);
+  expect(deposit.reclaimScript).toBe(`02b603b26920${IDENTITY_KEYS[0].slice(2)}ac`);
   expect(output.address).toBe(deposit.address);
   expect(output.depositScript).toBe(deposit.depositScript);
   expect(output.reclaimScript).toBe(deposit.reclaimScript);
@@ -403,15 +428,15 @@ test('V2 address and output-only transaction retain effective Emily metadata and
 });
 
 const RECLAIM_BOUNDARIES = [
-  [0, 'wpkh'],
-  [1, 'tr'],
-  [16, 'wpkh'],
-  [17, 'tr'],
-  [65_535, 'tr'],
+  [4, '54', 'tr'],
+  [16, '60', 'wpkh'],
+  [17, '0111', 'tr'],
+  [128, '028000', 'wpkh'],
+  [65_535, '03ffff00', 'tr'],
 ] as const;
 test.each(RECLAIM_BOUNDARIES)(
-  'V2 original-script reclaim handles %i blocks with a %s destination',
-  (reclaimLockTime, destinationType) => {
+  'V2 original-script reclaim handles %i blocks (%s) with a %s destination',
+  (reclaimLockTime, encodedLockTime, destinationType) => {
     const key = new Uint8Array(32).fill(1);
     const bitcoinAddress =
       destinationType === 'tr'
@@ -433,6 +458,7 @@ test.each(RECLAIM_BOUNDARIES)(
       txid: 'ab'.repeat(32),
       feeRate: 2.25,
     });
+    expect(deposit.reclaimScript).toBe(`${encodedLockTime}b26920${IDENTITY_KEYS[0].slice(2)}ac`);
     expect(reclaim.getInput(0).sequence).toBe(reclaimLockTime);
     expect(reclaim.getInput(0).witnessUtxo!.script).toEqual(deposit.trOut.script);
     reclaim.sign(key, undefined, new Uint8Array(32));
@@ -532,7 +558,7 @@ test.each(VALID_RECLAIM_KEY_HEX)('V2 accepts exact reclaim key hex %s', reclaimP
     signaturesRequired: 2,
     reclaimPublicKey,
   });
-  expect(deposit.reclaimScript).toBe(`02b603b27520${reclaimPublicKey.toLowerCase()}ac`);
+  expect(deposit.reclaimScript).toBe(`02b603b26920${reclaimPublicKey.toLowerCase()}ac`);
   expect(signerIdentityKeys).toEqual(originalKeys);
 });
 
@@ -560,16 +586,16 @@ test.each(INVALID_ORIGINAL_SCRIPT_HEX)('V2 rejects malformed original %s hex %s'
   ).toThrow('non-empty even-length hexadecimal');
 });
 
-test('V2 accepts the Rust-pinned 128-byte contract boundary with an independent commitment', () => {
-  // Rust's deposit_script_128_byte_contract_name pins 151 consensus bytes; hashlib independently hashes them.
+test('V2 accepts a 40-byte contract name with an independent commitment', () => {
+  // hashlib independently hashes the consensus bytes.
   const script = buildSbtcDepositScriptV2({
-    stacksAddress: `ST000000000000000000002AMW42H.${'a'.repeat(128)}`,
+    stacksAddress: `ST000000000000000000002AMW42H.${'a'.repeat(40)}`,
     maxSignerFee: 25_000,
     signerIdentityKeys: IDENTITY_KEYS,
     signaturesRequired: 2,
   });
   expect(bytesToHex(script).slice(0, 78)).toBe(
-    '82012088a820585289aaef10cb35e587a8a9dc702b84e662a364c0094c783b0258b33c54045888'
+    '82012088a82014a9c2d1435b727c95464eb5012e80d8686aef928ba2af5b8abfcb187aeda62088'
   );
 });
 
