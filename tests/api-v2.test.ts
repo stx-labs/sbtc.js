@@ -40,6 +40,14 @@ function finalizedV2Notification() {
   return { ...deposit, transaction, vout: 1 };
 }
 
+test('broadcastTx rejects an HTTP error instead of returning its text as the transaction ID', async () => {
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('RPC error', { status: 400 }));
+  const { transaction } = finalizedV2Notification();
+  await expect(new SbtcApiClientMainnet().broadcastTx(transaction)).rejects.toThrow(
+    'Failed to broadcast transaction: HTTP 400 RPC error'
+  );
+});
+
 const V2_NOTIFICATION_FAILURE_STATUSES = [400, 503];
 test.each(V2_NOTIFICATION_FAILURE_STATUSES)(
   'notifySbtc rejects V2 HTTP %i and releases the response body',
@@ -174,9 +182,9 @@ const EMILY_METADATA_CASES = [
     MAINNET,
   ],
   [
-    `ST000000000000000000002AMW42H.${'a'.repeat(128)}`,
+    `ST000000000000000000002AMW42H.${'a'.repeat(40)}`,
     25_000,
-    `061a${'00'.repeat(20)}80${'61'.repeat(128)}`,
+    `061a${'00'.repeat(20)}28${'61'.repeat(40)}`,
     REGTEST,
   ],
 ] as const;
@@ -643,7 +651,7 @@ test.each(MALFORMED_V2_NOTIFY_SCRIPTS)(
   }
 );
 
-test('notifySbtc restores persisted V2 transaction hex and zero-fee metadata', async () => {
+test('notifySbtc restores persisted V2 transaction hex with OP_RETURN and zero-fee metadata', async () => {
   const fetch = vi
     .spyOn(globalThis, 'fetch')
     .mockResolvedValue(Response.json({ version: 'v2', status: 'pending' }));
@@ -657,7 +665,7 @@ test('notifySbtc restores persisted V2 transaction hex and zero-fee metadata', a
     reclaimLockTime: 950,
     reclaimPublicKey: IDENTITY_KEYS[0].slice(2),
   });
-  const transaction = new btc.Transaction();
+  const transaction = new btc.Transaction({ allowUnknownOutputs: true });
   const payer = btc.p2tr(btc.utils.pubSchnorr(key), undefined, MAINNET);
   transaction.addInput({
     txid: new Uint8Array(32),
@@ -666,6 +674,7 @@ test('notifySbtc restores persisted V2 transaction hex and zero-fee metadata', a
     tapInternalKey: payer.tapInternalKey,
   });
   transaction.addOutputAddress(deposit.trOut.address!, 100_000n, MAINNET);
+  transaction.addOutput({ script: btc.Script.encode(['RETURN', new Uint8Array(32)]), amount: 0n });
   transaction.sign(key);
   transaction.finalize();
   const persisted = {

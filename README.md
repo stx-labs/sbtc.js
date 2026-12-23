@@ -185,7 +185,9 @@ const deposit = buildSbtcDepositAddressV2({
 });
 
 // 2. FUND AND BROADCAST USING YOUR WALLET
+// Save `deposit` first: reclaiming needs its original scripts.
 // Send 100_000 sats to deposit.address, then obtain the transaction ID and output index.
+// The signers ignore deposits below their minimum, currently 10_000 sats.
 const txid = DEPOSIT_TXID;
 const transaction = Transaction.fromRaw(hexToBytes(await client.fetchTxHex(txid)), {
   allowUnknownOutputs: true, // Wallet transactions may include unrelated data outputs.
@@ -328,9 +330,9 @@ const result = await client.fetchCallReadOnly({
 | --------- | ----------- | ---- | ------- |
 | `signerIdentityKeys` | Compressed signer identity public keys from `fetchSignerKeySet()` | `readonly string[]` | — |
 | `signaturesRequired` | Signature threshold, from 1 to the distinct signer count (at most 16) | `number` | — |
-| `stacksAddress` | The deposit recipient Stacks address | `string` | — |
+| `stacksAddress` | The deposit recipient Stacks address; a contract name may be at most 40 bytes | `string` | — |
 | `reclaimPublicKey` | X-only Schnorr public key for reclaiming failed deposits | `string` | — |
-| `reclaimLockTime` | Relative reclaim delay in Bitcoin blocks, an integer from 0 to 65_535 | `number` | `950` |
+| `reclaimLockTime` | Relative reclaim delay in Bitcoin blocks, an integer from 4 to 65_535 | `number` | `950` |
 | `maxSignerFee` | Maximum fee to pay signers for the sBTC mint | `number` | `80_000` |
 | `network` | Bitcoin network | `BitcoinNetwork` | `MAINNET` |
 

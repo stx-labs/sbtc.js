@@ -5,6 +5,8 @@ import { Cl, contractPrincipalCVFromStandard } from '@stacks/transactions';
 import * as P from 'micro-packed';
 import { parseContractReference } from '../contract-reference';
 
+const MAX_CONTRACT_NAME_LENGTH = 40;
+
 /** @internal */
 export function decodeV2Hex(value: string, label: string): Uint8Array {
   if (typeof value !== 'string' || !/^(?:[0-9a-f]{2})+$/i.test(value)) {
@@ -19,7 +21,9 @@ export function depositMetadataV2(opts: { stacksAddress: string; maxSignerFee: n
     throw new Error('Maximum signer fee must be a non-negative safe integer');
   }
   const { standard, contractName } = parseContractReference(opts.stacksAddress);
-  // The regular principal constructor excludes the Rust-pinned 128-byte contract-name boundary.
+  if (contractName && contractName.length > MAX_CONTRACT_NAME_LENGTH) {
+    throw new Error(`Stacks principal contract name is over ${MAX_CONTRACT_NAME_LENGTH} bytes`);
+  }
   const principal =
     contractName === undefined ? standard : contractPrincipalCVFromStandard(standard, contractName);
   return {
