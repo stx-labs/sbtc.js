@@ -3,7 +3,6 @@ import { PubT, equalBytes, validatePubkey } from '@scure/btc-signer/utils.js';
 import { TransactionInput } from '@scure/btc-signer/psbt.js';
 import { STACKS_DEVNET } from '@stacks/network';
 import {
-  BufferCV,
   Cl,
   ClarityValue,
   ClarityType,
@@ -11,7 +10,6 @@ import {
   UIntCV,
   fetchCallReadOnlyFunction,
 } from '@stacks/transactions';
-import { REGTEST } from './constants';
 import { unique } from './internal/array';
 import { parseContractReference } from './contract-reference';
 import { decodeV2Hex, depositMetadataV2, depositPrefixV2 } from './internal/deposit-v2-data';
@@ -88,10 +86,6 @@ export interface SbtcSignerKeySet {
   /** Compressed registry identity keys, before BIP32 signing-key derivation. */
   signerIdentityKeys: string[];
   signaturesRequired: number;
-}
-
-function isV2RegistryMarker(value: string): boolean {
-  return /^ff[0-9a-f]{64}$/i.test(value);
 }
 
 function depositNotificationMetadata({
@@ -231,28 +225,6 @@ export class SbtcApiClient {
   }
 
   /**
-   * The override accepts a deployer address or contract identifier, like `sbtcContract`.
-   * @deprecated Reads the V1 aggregate key from `sbtc-registry`. Mainnet has moved the peg wallet to a
-   * protocol V2 signer key set, so this key no longer identifies the wallet that holds deposits there. Use `fetchSignerKeySet` for V2 deposits.
-   */
-  async fetchSignersPublicKey(contractAddress?: string): Promise<string> {
-    const { issuer } = parseContractReference(contractAddress ?? this.config.sbtcContract);
-    const res = (await fetchCallReadOnlyFunction({
-      contractAddress: issuer,
-      contractName: 'sbtc-registry',
-      functionName: 'get-current-aggregate-pubkey',
-      functionArgs: [],
-      senderAddress: STACKS_DEVNET.bootAddress, // zero address
-      client: { baseUrl: this.config.stxApiUrl },
-    })) as BufferCV;
-
-    if (isV2RegistryMarker(res.value)) {
-      throw new Error('Registry contains a V2 marker, not a V1 aggregate public key');
-    }
-    return res.value.slice(2);
-  }
-
-  /**
    * Fetches signer identity keys and the signature threshold from the registry.
    * Defaults to `sbtc-registry` at the address in `config.sbtcContract`.
    * `contractAddress` overrides the address and, if included, the contract name.
@@ -294,16 +266,6 @@ export class SbtcApiClient {
       throw new Error('Registry signature threshold must satisfy 1 <= threshold <= signers <= 16');
     }
     return { signerIdentityKeys, signaturesRequired };
-  }
-
-  /**
-   * The override accepts a deployer address or contract identifier, like `sbtcContract`.
-   * @deprecated Derives the V1 aggregate-key address. Mainnet has moved the peg wallet to a protocol V2
-   * signer key set, so on mainnet this is no longer the address of the signers' wallet. Use `fetchSignerKeySet` with a V2 builder.
-   */
-  async fetchSignersAddress(contractAddress?: string): Promise<string> {
-    const pub = await this.fetchSignersPublicKey(contractAddress ?? this.config.sbtcContract);
-    return btc.p2tr(pub, undefined, REGTEST).address!;
   }
 
   /** Requires a validated, qualified `issuer.contract-name` identifier. */

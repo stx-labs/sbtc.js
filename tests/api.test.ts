@@ -1,5 +1,6 @@
 import * as btc from '@scure/btc-signer';
 import { Cl } from '@stacks/transactions';
+import * as published from 'sbtc-0.3.2';
 import { afterEach, expect, test, vi } from 'vitest';
 import {
   REGTEST,
@@ -7,7 +8,6 @@ import {
   SbtcApiClientDevenv,
   SbtcApiClientMainnet,
   SbtcApiClientTestnet,
-  buildSbtcDepositTx,
 } from '../src';
 import { INVALID_CONTRACT_REFERENCES } from './helpers/contract-references';
 
@@ -23,43 +23,18 @@ function respond(body: unknown) {
     );
 }
 
-test('signer lookup rejects an extra configured contract component before fetch', async () => {
-  const fetch = respond({ okay: true, result: `0x0200000021${'02' + SIGNERS}` });
-  const client = new SbtcApiClientMainnet({
-    sbtcContract: 'ST000000000000000000002AMW42H.sbtc-token.extra',
-  });
-  await expect(client.fetchSignersPublicKey()).rejects.toThrow();
-  expect(fetch).not.toHaveBeenCalled();
-});
-
 const INVALID_CONTRACT_LOOKUPS = INVALID_CONTRACT_REFERENCES.flatMap(reference =>
-  (
-    [
-      'signer-config',
-      'signer-override',
-      'address-config',
-      'address-override',
-      'balance',
-      'read-only',
-    ] as const
-  ).map(method => ({ reference, method }))
+  (['balance', 'read-only'] as const).map(method => ({ reference, method }))
 );
 test.each(INVALID_CONTRACT_LOOKUPS)(
   '$method rejects malformed reference $reference without HTTP',
   async ({ reference, method }) => {
     const fetch = respond({ okay: true, result: `0x0200000021${'02' + SIGNERS}` });
     const client = new SbtcApiClientMainnet({
-      sbtcContract:
-        method.endsWith('config') || method === 'balance'
-          ? reference
-          : 'ST000000000000000000002AMW42H',
+      sbtcContract: method === 'balance' ? reference : 'ST000000000000000000002AMW42H',
     });
     const config = { ...client.config };
     const actions = {
-      'signer-config': () => client.fetchSignersPublicKey(),
-      'signer-override': () => client.fetchSignersPublicKey(reference),
-      'address-config': () => client.fetchSignersAddress(),
-      'address-override': () => client.fetchSignersAddress(reference),
       balance: () => client.fetchSbtcBalance('ST000000000000000000002AMW42H'),
       'read-only': () =>
         client.fetchCallReadOnly({ contractAddress: reference, functionName: 'get-name' }),
@@ -102,76 +77,6 @@ test('default client configs', () => {
     sbtcContract: 'SN3R84XZYA63QS28932XQF3G1J8R9PC3W76P9CSQS',
   });
 });
-
-test('fetchSignersPublicKey reads sbtc-registry and drops the key prefix', async () => {
-  const fetch = respond({ okay: true, result: `0x0200000021${'02' + SIGNERS}` });
-
-  expect(await new SbtcApiClientMainnet().fetchSignersPublicKey()).toBe(SIGNERS);
-  expect(fetch).toHaveBeenCalledWith(
-    'https://api.hiro.so/v2/contracts/call-read/SM3VDXK3WZZSA84XXFKAFAF15NNZX32CTSG82JFQ4/sbtc-registry/get-current-aggregate-pubkey',
-    expect.objectContaining({ method: 'POST' })
-  );
-});
-
-test('fetchSignersAddress always returns a regtest address', async () => {
-  respond({ okay: true, result: `0x0200000021${'02' + SIGNERS}` });
-
-  // Pins sbtc 0.3.2, which always derives a regtest address.
-  expect(await new SbtcApiClientMainnet().fetchSignersAddress()).toBe(
-    btc.p2tr(SIGNERS, undefined, REGTEST).address
-  );
-});
-
-const SBTC_CONTRACT_FORMS = [
-  'SP000000000000000000002Q6VF78',
-  'SP000000000000000000002Q6VF78.sbtc-token',
-  'SP000000000000000000002Q6VF78.custom-token',
-] as const;
-test.each(SBTC_CONTRACT_FORMS)(
-  'signer lookups accept configured contract %s without changing config',
-  async sbtcContract => {
-    const fetch = respond({ okay: true, result: `0x0200000021${'02' + SIGNERS}` });
-    const client = new SbtcApiClientMainnet({ stxApiUrl: 'http://stx', sbtcContract });
-    const config = { ...client.config };
-
-    expect(await client.fetchSignersPublicKey()).toBe(SIGNERS);
-    expect(await client.fetchSignersAddress()).toBe(btc.p2tr(SIGNERS, undefined, REGTEST).address);
-    expect(fetch).toHaveBeenCalledTimes(2);
-    for (const [url] of fetch.mock.calls) {
-      expect(url).toBe(
-        'http://stx/v2/contracts/call-read/SP000000000000000000002Q6VF78/sbtc-registry/get-current-aggregate-pubkey'
-      );
-    }
-    expect(client.config).toStrictEqual(config);
-  }
-);
-
-const SIGNER_CONTRACT_OVERRIDES = [
-  'SM3VDXK3WZZSA84XXFKAFAF15NNZX32CTSG82JFQ4',
-  'SM3VDXK3WZZSA84XXFKAFAF15NNZX32CTSG82JFQ4.sbtc-registry',
-  'SM3VDXK3WZZSA84XXFKAFAF15NNZX32CTSG82JFQ4.sbtc-token',
-] as const;
-test.each(SIGNER_CONTRACT_OVERRIDES)(
-  'signer lookups accept explicit contract %s instead of config',
-  async contractAddress => {
-    const fetch = respond({ okay: true, result: `0x0200000021${'02' + SIGNERS}` });
-    const client = new SbtcApiClientMainnet({
-      stxApiUrl: 'http://stx',
-      sbtcContract: 'SP000000000000000000002Q6VF78.custom-token',
-    });
-
-    expect(await client.fetchSignersPublicKey(contractAddress)).toBe(SIGNERS);
-    expect(await client.fetchSignersAddress(contractAddress)).toBe(
-      btc.p2tr(SIGNERS, undefined, REGTEST).address
-    );
-    expect(fetch).toHaveBeenCalledTimes(2);
-    for (const [url] of fetch.mock.calls) {
-      expect(url).toBe(
-        'http://stx/v2/contracts/call-read/SM3VDXK3WZZSA84XXFKAFAF15NNZX32CTSG82JFQ4/sbtc-registry/get-current-aggregate-pubkey'
-      );
-    }
-  }
-);
 
 test('fetchCallReadOnly posts serialized args to the contract path', async () => {
   const fetch = respond({ okay: true, result: Cl.serialize(Cl.uint(7)) });
@@ -390,7 +295,7 @@ test.each([
 ])('notifySbtc with vout %s posts the signed deposit to Emily', async (vout, index) => {
   const fetch = respond({ status: 'pending' });
   const key = new Uint8Array(32).fill(1);
-  const { transaction, depositScript, reclaimScript } = buildSbtcDepositTx({
+  const { transaction, depositScript, reclaimScript } = published.buildSbtcDepositTx({
     network: REGTEST,
     amountSats: 100_000,
     stacksAddress: 'ST3497E9JFQ7KB9VEHAZRWYKF3296WQZEXBPXG193',

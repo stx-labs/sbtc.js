@@ -29,8 +29,8 @@ npm install sbtc
 
 ## V2 deposits
 
-Use the explicit `V2` builders for new deposits. V1 builders remain available for
-compatibility but are deprecated:
+Use the explicit `V2` builders for new deposits. The V1 deposit builders were removed in
+0.4.0:
 
 | Export | Purpose |
 | ------ | ------- |
@@ -85,7 +85,8 @@ The reclaim delay remains relative to the deposit's Bitcoin confirmation, with
 the same 950-block default.
 
 Existing V1 deposits must still use the V1 reclaim builder; changing builder
-versions does not convert an already-funded deposit.
+versions does not convert an already-funded deposit. Take `signersPublicKey` from the
+original deposit script (the 32 bytes before the final `OP_CHECKSIG`), not the registry.
 
 ## Overview
 
@@ -133,8 +134,8 @@ The package exports high-level functions for building addresses and transactions
 - `buildSbtcDepositTxV2` — build a deposit transaction and metadata.
 
 Wallet integrations typically handle UTXO selection, fees and change themselves.
-V2 leaves funding to the wallet rather than duplicating that flow. The V1 funding
-helper remains available but deprecated; no V2 funding helper is provided.
+V2 leaves funding to the wallet rather than duplicating that flow, so no V2 funding
+helper is provided.
 
 **HTTP Clients:**
 

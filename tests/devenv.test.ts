@@ -4,18 +4,13 @@ import { Cl, ResponseOkCV, UIntCV } from '@stacks/transactions';
 import { spawnSync } from 'node:child_process';
 import * as sbtc032 from 'sbtc-0.3.2';
 import { beforeAll, describe, expect, test } from 'vitest';
-import {
-  REGTEST,
-  SbtcApiClientDevenv,
-  buildSbtcDepositAddress,
-  buildSbtcReclaimTx,
-  sbtcDepositHelper,
-} from '../src';
+import { REGTEST, SbtcApiClientDevenv, buildSbtcReclaimTx } from '../src';
 import { RECORD, useFixtures } from './helpers/fixtures';
 
 const { record, phase } = useFixtures('devenv');
 
 const dev = new SbtcApiClientDevenv({ btcApiUrl: 'http://127.0.0.1:3002' });
+const dev032 = new sbtc032.SbtcApiClientDevenv();
 const key = hexToBytes('ececb833a2ea96720cf7a10bc14ce053672c4d8af35376ea90541f8408ce40bd');
 const wallet = btc.getAddress('wpkh', key, REGTEST)!;
 const publicKey = bytesToHex(btc.utils.pubSchnorr(key));
@@ -68,6 +63,13 @@ async function fund(sats: number) {
   return utxos.filter(u => u.txid === txid);
 }
 
+async function signedDeposit(opts: Parameters<typeof sbtc032.sbtcDepositHelper>[0]) {
+  const { transaction, ...scripts } = await sbtc032.sbtcDepositHelper(opts);
+  transaction.sign(key);
+  transaction.finalize();
+  return { ...scripts, transaction: btc.Transaction.fromRaw(hexToBytes(transaction.hex)) };
+}
+
 async function sbtcBalance(principal: string) {
   const balance = (await dev.fetchCallReadOnly({
     contractAddress: `${dev.config.sbtcContract}.sbtc-token`,
@@ -82,19 +84,10 @@ async function sbtcBalance(principal: string) {
 describe('devenv', { timeout: RECORD ? 900_000 : 5_000 }, () => {
   // The signers need a UTXO of their own before they sweep a deposit.
   beforeAll(async () => {
-    await rpc('sendtoaddress', await dev.fetchSignersAddress(), 0.1);
+    await rpc('sendtoaddress', await dev032.fetchSignersAddress(), 0.1);
   });
 
-  test('signers key and address match demo-cli info', async () => {
-    const info = await cli('info');
-
-    expect(await dev.fetchSignersPublicKey()).toBe(info('Signers xonly pubkey'));
-    expect(await dev.fetchSignersAddress()).toBe(
-      info('Signers regtest bitcoin address \\(for donation\\)')
-    );
-  });
-
-  test('deposit and reclaim scripts match demo-cli deposit', async () => {
+  test('reclaim spends the deposit of demo-cli deposit', async () => {
     const out = await cli(
       'deposit',
       '--amount',
@@ -105,19 +98,22 @@ describe('devenv', { timeout: RECORD ? 900_000 : 5_000 }, () => {
       '50'
     );
 
-    const deposit = buildSbtcDepositAddress({
+    const tx = btc.Transaction.fromRaw(hexToBytes(out('Signed transaction')));
+    const input = buildSbtcReclaimTx({
       network: REGTEST,
       stacksAddress: 'ST3497E9JFQ7KB9VEHAZRWYKF3296WQZEXBPXG193',
-      signersPublicKey: await dev.fetchSignersPublicKey(),
+      signersPublicKey: await dev032.fetchSignersPublicKey(),
       maxSignerFee: 20_000,
       reclaimLockTime: 50,
       reclaimPublicKey: '6c44dfe47941b0271c642c549d9a763afce7c6b0495c72f1a32c2f09898ea3df',
-    });
-    const tx = btc.Transaction.fromRaw(hexToBytes(out('Signed transaction')));
+      amountSats: 42_000,
+      bitcoinAddress: wallet,
+      txid: tx.id,
+      feeRate: 1,
+    }).getInput(0);
 
-    expect(deposit.depositScript).toBe(out('deposit script'));
-    expect(deposit.reclaimScript).toBe(out('reclaim script'));
-    expect(tx.getOutput(0)).toMatchObject({ amount: 42_000n, script: deposit.trOut.script });
+    expect(bytesToHex(input.tapLeafScript![0][1])).toBe(`${out('reclaim script')}c0`);
+    expect(tx.getOutput(0)).toMatchObject(input.witnessUtxo!);
   });
 
   test('fetchCallReadOnly reads sbtc-token', async () => {
@@ -136,19 +132,17 @@ describe('devenv', { timeout: RECORD ? 900_000 : 5_000 }, () => {
       const before = await sbtcBalance(stacksAddress);
       const utxos = await fund(200_000);
       expect(await dev.fetchBalance(wallet)).toBeGreaterThanOrEqual(200_000);
-      const { transaction, depositScript, reclaimScript } = await sbtcDepositHelper({
+      const { transaction, depositScript, reclaimScript } = await signedDeposit({
         network: REGTEST,
         amountSats: 100_000,
         stacksAddress,
-        signersPublicKey: await dev.fetchSignersPublicKey(),
+        signersPublicKey: await dev032.fetchSignersPublicKey(),
         reclaimPublicKey: publicKey,
         maxSignerFee: 20_000,
         bitcoinChangeAddress: wallet,
         feeRate: 1,
         utxos,
       });
-      transaction.sign(key);
-      transaction.finalize();
 
       expect(await dev.broadcastTx(transaction)).toBe(transaction.id);
 
@@ -171,18 +165,16 @@ describe('devenv', { timeout: RECORD ? 900_000 : 5_000 }, () => {
 
   test('Emily rejects swapped scripts and unknown deposits', async () => {
     phase('emily');
-    const { transaction, depositScript, reclaimScript } = await sbtcDepositHelper({
+    const { transaction, depositScript, reclaimScript } = await signedDeposit({
       network: REGTEST,
       amountSats: 50_000,
       stacksAddress: recipient,
-      signersPublicKey: await dev.fetchSignersPublicKey(),
+      signersPublicKey: await dev032.fetchSignersPublicKey(),
       reclaimPublicKey: publicKey,
       bitcoinChangeAddress: wallet,
       feeRate: 1,
       utxos: await fund(100_000),
     });
-    transaction.sign(key);
-    transaction.finalize();
 
     expect(
       await dev.notifySbtc({
@@ -212,15 +204,13 @@ describe('devenv', { timeout: RECORD ? 900_000 : 5_000 }, () => {
         reclaimLockTime,
         reclaimPublicKey: publicKey,
       };
-      const { transaction } = await sbtcDepositHelper({
+      const { transaction } = await signedDeposit({
         ...deposit,
         amountSats: 50_000,
         bitcoinChangeAddress: wallet,
         feeRate: 1,
         utxos: await fund(100_000),
       });
-      transaction.sign(key);
-      transaction.finalize();
       expect(await dev.broadcastTx(transaction)).toBe(transaction.id);
 
       const reclaim = sbtc032.buildSbtcReclaimTx({
@@ -255,15 +245,13 @@ describe('devenv', { timeout: RECORD ? 900_000 : 5_000 }, () => {
       reclaimLockTime,
       reclaimPublicKey: publicKey,
     };
-    const { transaction } = await sbtcDepositHelper({
+    const { transaction } = await signedDeposit({
       ...deposit,
       amountSats: 50_000,
       bitcoinChangeAddress: wallet,
       feeRate: 1,
       utxos: await fund(100_000),
     });
-    transaction.sign(key);
-    transaction.finalize();
     expect(await dev.broadcastTx(transaction)).toBe(transaction.id);
 
     const reclaim = buildSbtcReclaimTx({

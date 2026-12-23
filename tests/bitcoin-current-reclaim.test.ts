@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { runInThisContext } from 'node:vm';
+import * as published from 'sbtc-0.3.2';
 import { describe, expect, test } from 'vitest';
 import * as source from '../src';
 import { RECORD, useFixtures } from './helpers/fixtures';
@@ -140,7 +141,7 @@ describe('current V1 Bitcoin Core acceptance vectors (replay only)', { concurren
         maxSignerFee: 20_000,
         reclaimLockTime: csv,
       };
-      const deposit = await current.sbtcDepositHelper({
+      const deposit = await published.sbtcDepositHelper({
         ...opts,
         amountSats: 50_000,
         bitcoinChangeAddress: wallet,
@@ -157,7 +158,7 @@ describe('current V1 Bitcoin Core acceptance vectors (replay only)', { concurren
       const depositTip = await readTip(`${p} deposit block / tip-after`);
       phase(`${p} deposit confirmed`);
       const depositNode = await rpcFixture('getrawtransaction', deposit.transaction.id, true);
-      assertIncluded(depositNode, deposit.transaction);
+      assertIncluded(depositNode, deposit.transaction as unknown as btc.Transaction);
       const depositHeader = await rpcFixture('getblockheader', depositNode.blockhash);
       const depositHeight: number = depositHeader.height;
       expect(depositHeight).toBe(depositTip.height);
