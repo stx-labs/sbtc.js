@@ -29,8 +29,8 @@ npm install sbtc
 
 ## V2 deposits
 
-Use the explicit `V2` builders for new deposits. The V1 deposit builders were removed in
-0.4.0:
+The V1 deposit builders were removed in 0.4.0. Use the explicit `V2` builders for new
+deposits:
 
 | Export | Purpose |
 | ------ | ------- |
@@ -61,6 +61,7 @@ See the [V2 deposit and reclaim examples](#v2-deposits-1).
 | `buildSbtcDepositScript`, `buildSbtcDepositTr`, `buildSbtcDepositAddress`, `buildSbtcDepositTx` | Use the corresponding function with a `V2` suffix. |
 | `sbtcDepositHelper` selects UTXOs, fees and change. | Use `buildSbtcDepositAddressV2` and let the wallet fund the deposit. There is no V2 funding helper. |
 | `fetchSignersPublicKey()` returns one aggregate `signersPublicKey`. | `fetchSignerKeySet()` returns `signerIdentityKeys` and `signaturesRequired`; the SDK derives the Bitcoin signing keys. |
+| `fetchSignersAddress()`, `buildSbtcReclaimScript()` | No replacement. The V2 builders return the `reclaimScript`. |
 | Recipient and maximum fee are embedded directly in the deposit script. | The script commits to their hash; retain `stacksAddress` and `maxSignerFee` and pass them to `notifySbtc()`. |
 | `buildSbtcReclaimTx()` rebuilds the deposit from its parameters. | `buildSbtcReclaimTxV2()` takes the original `depositScript` and `reclaimScript`, not the current signer set. |
 
@@ -84,9 +85,12 @@ transaction, actual deposit output index and builder metadata to `notifySbtc()`.
 The reclaim delay remains relative to the deposit's Bitcoin confirmation, with
 the same 950-block default.
 
-Existing V1 deposits must still use the V1 reclaim builder; changing builder
-versions does not convert an already-funded deposit. Take `signersPublicKey` from the
-original deposit script (the 32 bytes before the final `OP_CHECKSIG`), not the registry.
+Existing V1 deposits must still use the V1 reclaim builder, `buildSbtcReclaimTx`; changing
+builder versions does not convert an already-funded deposit. Pass the values of the original
+deposit, because the default `reclaimLockTime` changed between releases.
+`fetchDeposit({ txid, vout })` returns them as `parameters.lockTime`, `parameters.maxFee` and
+`depositScript`. Take `signersPublicKey` from that script (`depositScript.slice(-66, -2)`),
+not from the registry.
 
 ## Overview
 

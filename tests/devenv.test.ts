@@ -87,7 +87,7 @@ describe('devenv', { timeout: RECORD ? 900_000 : 5_000 }, () => {
     await rpc('sendtoaddress', await dev032.fetchSignersAddress(), 0.1);
   });
 
-  test('reclaim spends the deposit of demo-cli deposit', async () => {
+  test('reclaim rebuilds the deposit of demo-cli deposit', async () => {
     const out = await cli(
       'deposit',
       '--amount',

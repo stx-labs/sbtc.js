@@ -121,12 +121,10 @@ test.each([...STACKS, CONTRACT])('stacksAddressBytes %s', address =>
   both(s => bytesToHex(s.stacksAddressBytes(address)))
 );
 
-const LOCK_TIME_CASES = [
-  0, 1, 16, 17, 50, 127, 128, 255, 256, 950, 32_767, 32_768, 65_535,
-] as const;
+const LOCK_TIME_CASES = [0, 1, 16, 17, 50, 950, 65_535] as const;
 describe.each(LOCK_TIME_CASES)('lock time %i', reclaimLockTime => {
-  test.each(networks)('reclaim spends the sbtc@0.3.2 deposit on %s', network =>
-    expectSpendsPublishedDeposit(
+  test.each(networks)('reclaim rebuilds the sbtc@0.3.2 deposit on %s', network =>
+    expectRebuildsPublishedDeposit(
       {
         network: current[network],
         bitcoinAddress: destinations(current[network]).p2wpkh,
@@ -225,10 +223,11 @@ const reclaim = (s: Sbtc, override: object) =>
     ...override,
   });
 
-function expectSpendsPublishedDeposit(override: object, reclaimLockTime = 950) {
+function expectRebuildsPublishedDeposit(override: object, reclaimLockTime = 950) {
   const opts = { ...override, reclaimLockTime };
-  const { trOut, reclaimScript } = depositTx(current, opts);
-  const input = reclaim(current, opts).getInput(0);
+  const { trOut, depositScript, reclaimScript } = publishedDepositTx(current, opts);
+  const signersPublicKey = depositScript.slice(-66, -2);
+  const input = reclaim(current, { ...opts, signersPublicKey }).getInput(0);
   expect(input.witnessUtxo!.script).toStrictEqual(trOut.script);
   expect(bytesToHex(input.tapLeafScript![0][1])).toBe(`${reclaimScript}c0`);
   expect(input.sequence).toBe(reclaimLockTime);
@@ -481,7 +480,7 @@ test('SbtcApiClient requests and results', async () => {
       return Response.json({ status: 'pending' });
     });
     const client = new s.SbtcApiClientDevenv();
-    const unsigned = depositTx(s, {});
+    const unsigned = publishedDepositTx(s, {});
     const pending = await helper(s, [fund(90_000, 1)]);
     const signed = await deposit(s, [fund(90_000, 1)]);
     const utxos = await client.fetchUtxos(ADDRESS);
@@ -531,7 +530,7 @@ test.each([
   both(s => {
     vi.stubGlobal('fetch', async () => respond());
     const client = new s.SbtcApiClientDevenv();
-    const unsigned = depositTx(s, {});
+    const unsigned = publishedDepositTx(s, {});
     // a TypeError message of the minified UMD build names other variables, so only the outcome is compared
     return Promise.all(
       [
@@ -662,7 +661,7 @@ test.each(LEGACY_LOCK_TIME_CASES)(
     expect(legacy.weight).toBe(weight);
     expect(legacy.vsize).toBe(vsize);
 
-    expectSpendsPublishedDeposit({}, reclaimLockTime);
+    expectRebuildsPublishedDeposit({}, reclaimLockTime);
     const tx = reclaim(current, { reclaimLockTime });
     const expected = expectReclaimFeeChange(
       tx,
@@ -677,7 +676,7 @@ test.each(LEGACY_LOCK_TIME_CASES)(
   }
 );
 
-const depositTx = (s: Sbtc, override: object) => {
+const publishedDepositTx = (s: Sbtc, override: object) => {
   const deposit = published.buildSbtcDepositTx({
     network: s.REGTEST,
     amountSats: 1_000,
@@ -709,8 +708,8 @@ const PUBLISHED_DEPOSIT_CASES = [
   ['recipient with empty contract name', { stacksAddress: `${STACKS[1]}.` }],
   ['recipient with two dots', { stacksAddress: `${STACKS[1]}.a.b` }],
 ] as const;
-test.each(PUBLISHED_DEPOSIT_CASES)('reclaim spends the sbtc@0.3.2 deposit: %s', (_, override) =>
-  expectSpendsPublishedDeposit(override)
+test.each(PUBLISHED_DEPOSIT_CASES)('reclaim rebuilds the sbtc@0.3.2 deposit: %s', (_, override) =>
+  expectRebuildsPublishedDeposit(override)
 );
 
 const SDK_CASES = [

@@ -15,7 +15,7 @@ export const UNSPENDABLE_PUB = new Uint8Array([
   0x07, 0x8a, 0x5a, 0x0f, 0x28, 0xec, 0x96, 0xd5, 0x47, 0xbf, 0xee, 0x9a, 0xce, 0x80, 0x3a, 0xc0,
 ]);
 
-/** @internal Rebuilds an existing V1 deposit for `buildSbtcReclaimTx`. */
+/** @internal Rebuilds an existing V1 deposit script for `buildSbtcReclaimTx`. */
 function buildSbtcDepositScript(opts: {
   maxSignerFee: number;
   stacksAddress: string;
@@ -37,6 +37,7 @@ function buildSbtcDepositScript(opts: {
   ]);
 }
 
+/** @internal Rebuilds an existing V1 reclaim script for `buildSbtcReclaimTx`. */
 function encodeReclaimScript(opts: { reclaimLockTime: number; reclaimPublicKey: string }) {
   const reclaimLockTime =
     opts.reclaimLockTime <= 16
@@ -95,14 +96,13 @@ export function buildSbtcReclaimTx({
 
   /** The deposit recipient Stacks address (needed to reconstruct the deposit tx) */
   stacksAddress: string;
-  /** The signers public key (aggregated schnorr; needed to reconstruct the deposit tx) */
+  /** The signers public key (aggregated schnorr) from the original deposit script, not the registry */
   signersPublicKey: string;
   /** The max signer fee (needed to reconstruct the deposit tx), defaults to 80_000 */
   maxSignerFee?: number;
   /**
-   * Relative reclaim delay in Bitcoin blocks, an integer from 0 to 65_535 (default: 950).
-   * Must match the delay used to create the original deposit. Deposits made with sbtc <=0.3.2
-   * may use any unsigned 32-bit value.
+   * Relative reclaim delay in Bitcoin blocks, an unsigned 32-bit integer (default: 950).
+   * Must match the original deposit; sbtc <0.3.2 used other defaults.
    */
   reclaimLockTime?: number;
   /** Reclaim public key (32-byte x-only Schnorr key); must match the original deposit. */
